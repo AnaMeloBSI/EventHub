@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventHub — Acesso</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background-color: var(--bg-page);
+    }
+    .login-card-compact {
+      width: 100%;
+      max-width: 390px;
+      background-color: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card-compact">
+    <div class="text-center mb-4">
+      <div class="brand-title">Event<span>Hub</span></div>
+      <p class="text-muted small mb-0">IFNMG — Eventos Acadêmicos</p>
+    </div>
+
+    <div id="auth-feedback" class="alert py-2 px-3 small d-none" role="alert"></div>
+
+    <!-- TELA 1: LOGIN -->
+    <section id="view-login">
+      <h1 class="h5 fw-bold mb-1">Entrar</h1>
+      <p class="text-muted small mb-3">Acesse sua conta para ver e se inscrever em eventos.</p>
+
+      <form id="form-login" class="d-flex flex-column gap-3">
+        <div>
+          <input
+            type="text"
+            id="login-identificador"
+            class="form-control-clean"
+            placeholder="E-mail institucional ou CPF"
+            required
+          />
+        </div>
+
+        <div>
+          <input
+            type="password"
+            id="login-senha"
+            class="form-control-clean"
+            placeholder="Senha"
+            required
+          />
+          <div class="text-end mt-1">
+            <a href="#" id="link-esqueci-senha" class="small text-muted text-decoration-none">Esqueceu a senha?</a>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary-clean mt-1">Entrar</button>
+      </form>
+
+      <div class="text-center mt-4">
+        <p class="small text-muted mb-2">
+          Não tem uma conta?
+          <a id="btn-ir-cadastro" class="link-clean">Criar conta</a>
+        </p>
+
+        <button type="button" id="btn-google-login" class="google-btn-subtle">
+          <svg width="16" height="16" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          ou entrar com o Google
+        </button>
+      </div>
+    </section>
+
+    <!-- TELA 2: CADASTRO RÁPIDO -->
+    <section id="view-cadastro" class="d-none">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <button type="button" id="btn-voltar-login" class="btn btn-sm btn-link text-decoration-none p-0 text-dark">←</button>
+        <h1 class="h5 fw-bold mb-0">Cadastro Rápido</h1>
+      </div>
+      <p class="text-muted small mb-3">Crie sua conta em segundos para participar dos eventos.</p>
+
+      <form id="form-cadastro" class="d-flex flex-column gap-3">
+        <div>
+          <input
+            type="text"
+            id="cad-nome"
+            class="form-control-clean"
+            placeholder="Nome completo"
+            required
+          />
+        </div>
+
+        <div>
+          <input
+            type="text"
+            id="cad-identificador"
+            class="form-control-clean"
+            placeholder="E-mail institucional ou CPF"
+            required
+          />
+        </div>
+
+        <div>
+          <input
+            type="password"
+            id="cad-senha"
+            class="form-control-clean"
+            placeholder="Senha"
+            required
+          />
+        </div>
+
+        <div class="form-check d-flex align-items-center justify-content-between ps-0 mt-1">
+          <label class="form-check-label small text-muted" for="cad-notificacoes">
+            Receber avisos de novos eventos
+          </label>
+          <input class="form-check-input m-0" type="checkbox" id="cad-notificacoes" checked />
+        </div>
+
+        <button type="submit" class="btn-primary-clean mt-1">Criar conta</button>
+      </form>
+
+      <div class="text-center mt-3">
+        <button type="button" id="btn-google-cadastro" class="google-btn-subtle">
+          ou entrar com o Google
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=5"></script>
+  <script src="js/auth.js?v=5"></script>
+</body>
+</html>

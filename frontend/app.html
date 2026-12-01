@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventHub — Eventos</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
+  <style>
+    .top-alert-banner {
+      background-color: var(--alert-bg);
+      color: var(--alert-text);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .top-alert-close {
+      background: none;
+      border: none;
+      color: var(--alert-text);
+      font-weight: 700;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .search-wrapper {
+      position: relative;
+    }
+    .search-wrapper svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-wrapper .form-control-clean {
+      padding-left: 38px;
+    }
+    .filter-pill {
+      border: 1px solid var(--border-soft);
+      background-color: #f8fafc;
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-pill.active {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .event-item {
+      padding: 14px 4px;
+      border-bottom: 1px solid var(--border-soft);
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .event-item:hover {
+      background-color: #f8fafc;
+      border-color: #cbd5e1;
+    }
+    .badge-soft-blue {
+      background-color: #eff6ff;
+      color: var(--primary);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .badge-soft-green {
+      background-color: var(--success-bg);
+      color: var(--success-text);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background-color: #ffffff;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-around;
+      padding: 9px 8px;
+      z-index: 100;
+    }
+    .nav-tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      padding: 2px 14px;
+    }
+    .nav-tab-btn.active {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .qr-box {
+      background-color: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      margin-top: 16px;
+      max-width: 420px;
+    }
+    .cert-preview-card {
+      background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid var(--primary);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .cert-full-sheet {
+      background: #ffffff;
+      border: 6px double var(--primary);
+      border-radius: 12px;
+      padding: 32px 24px;
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    /* Grid responsivo do Perfil (1 coluna no celular, 2 colunas equilibradas no notebook) */
+    .profile-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 768px) {
+      .profile-layout {
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 24px;
+        align-items: start;
+      }
+    }
+    .profile-panel {
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 20px;
+      background-color: #ffffff;
+    }
+    .avatar-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .stat-mini-box {
+      background-color: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="d-flex align-items-center justify-content-between mb-4">
+      <div class="brand-title">Event<span>Hub</span></div>
+      <span id="header-user-name" class="small text-muted fw-medium"></span>
+    </header>
+
+    <div id="app-feedback" class="alert py-2 px-3 small d-none" role="alert"></div>
+
+    <!-- ABA 1: VITRINE DOS GRANDES EVENTOS -->
+    <section id="tab-eventos">
+      <div id="schedule-alert" class="top-alert-banner d-none">
+        <span id="schedule-alert-text"></span>
+        <button type="button" id="btn-close-alert" class="top-alert-close" title="Fechar aviso">×</button>
+      </div>
+
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div>
+          <h1 class="h5 fw-bold mb-0">Eventos Acadêmicos</h1>
+          <p class="text-muted small mb-0">Selecione um evento para ver palestras, minicursos e programação.</p>
+        </div>
+        <div class="search-wrapper" style="min-width: 280px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="search-macro"
+            class="form-control-clean"
+            placeholder="Buscar evento (ex: SIC)..."
+          />
+        </div>
+      </div>
+
+      <div id="macro-events-list" class="macro-grid">
+        <p class="text-muted small py-4 text-center">Carregando eventos...</p>
+      </div>
+    </section>
+
+    <!-- SUB-TELA: PROGRAMAÇÃO INTERNA DO EVENTO -->
+    <section id="tab-programacao" class="d-none">
+      <button type="button" id="btn-voltar-macro" class="btn btn-sm btn-link text-decoration-none p-0 text-dark mb-3">
+        ← Voltar para todos os eventos
+      </button>
+
+      <div id="macro-header-info" class="mb-3"></div>
+
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <div class="d-flex gap-2 overflow-auto pb-1">
+          <button type="button" class="filter-pill active" data-filter="ALL">Todos</button>
+          <button type="button" class="filter-pill" data-filter="LECTURE">Palestras</button>
+          <button type="button" class="filter-pill" data-filter="WORKSHOP">Minicursos</button>
+          <button type="button" class="filter-pill" data-filter="ACADEMIC_WEEK">Apresentações</button>
+        </div>
+
+        <div class="search-wrapper" style="min-width: 260px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="search-activities"
+            class="form-control-clean"
+            placeholder="Filtrar atividades..."
+          />
+        </div>
+      </div>
+
+      <div id="activities-list" class="events-grid"></div>
+    </section>
+
+    <!-- SUB-TELA: DETALHE DA ATIVIDADE & QR CODE -->
+    <section id="tab-detalhe" class="d-none">
+      <button type="button" id="btn-voltar-programacao" class="btn btn-sm btn-link text-decoration-none p-0 text-dark mb-3">
+        ← Voltar
+      </button>
+
+      <div id="detalhe-conteudo"></div>
+    </section>
+
+    <!-- ABA 2: MINHAS INSCRIÇÕES -->
+    <section id="tab-inscricoes" class="d-none">
+      <h1 class="h5 fw-bold mb-1">Minhas Inscrições</h1>
+      <p class="text-muted small mb-3">Toque em uma atividade inscrita para abrir seu QR Code de presença.</p>
+      <div id="registrations-list" class="events-grid">
+        <p class="text-muted small py-4 text-center">Carregando inscrições...</p>
+      </div>
+    </section>
+
+    <!-- ABA 3: MEUS CERTIFICADOS -->
+    <section id="tab-certificados" class="d-none">
+      <h1 class="h5 fw-bold mb-1">Meus Certificados</h1>
+      <p class="text-muted small mb-3">Liberados automaticamente após validação da presença.</p>
+      <div id="certificates-list"></div>
+      <div id="certificate-viewer" class="d-none mt-3"></div>
+    </section>
+
+    <!-- ABA 4: MEU PERFIL (ADAPTADO PARA CELULAR E NOTEBOOK) -->
+    <section id="tab-perfil" class="d-none">
+      <div class="mb-3">
+        <h1 class="h5 fw-bold mb-0">Meu Perfil</h1>
+        <p class="text-muted small mb-0">Dados da sua conta acadêmica e preferências de aviso.</p>
+      </div>
+
+      <div class="profile-layout">
+        <!-- Bloco 1: Identificação e resumo -->
+        <div class="profile-panel">
+          <div class="d-flex align-items-center gap-3 pb-3 border-bottom mb-3">
+            <div id="perfil-avatar" class="avatar-circle">A</div>
+            <div>
+              <div id="perfil-nome" class="fw-bold text-dark"></div>
+              <div id="perfil-email" class="small text-muted"></div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small text-muted">Tipo de acesso</span>
+            <span id="perfil-role" class="badge-soft-blue"></span>
+          </div>
+
+          <div class="d-flex gap-2">
+            <div class="stat-mini-box">
+              <div id="perfil-stat-inscricoes" class="h5 fw-bold text-primary mb-0">0</div>
+              <div class="small text-muted">Inscrições ativas</div>
+            </div>
+            <div class="stat-mini-box">
+              <div id="perfil-stat-certificados" class="h5 fw-bold text-success mb-0">1</div>
+              <div class="small text-muted">Certificados</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloco 2: Preferências e sessão -->
+        <div class="profile-panel d-flex flex-column justify-content-between">
+          <div>
+            <div class="fw-semibold text-dark mb-1">Preferências de Aviso</div>
+            <p class="small text-muted mb-3">
+              Escolha se deseja receber lembretes sobre novos eventos, abertura de vagas ou mudança de sala.
+            </p>
+
+            <div class="form-check form-switch d-flex align-items-center justify-content-between ps-0 py-2 border-top border-bottom mb-4">
+              <label class="form-check-label small fw-medium" for="perfil-notificacoes">
+                Receber avisos de eventos e mudanças
+              </label>
+              <input class="form-check-input m-0" type="checkbox" id="perfil-notificacoes" />
+            </div>
+          </div>
+
+          <div>
+            <button type="button" id="btn-sair" class="btn btn-outline-danger btn-sm w-100 rounded-3 py-2 fw-medium">
+              Sair da conta
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-tab-btn active" data-target="tab-eventos">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span>Eventos</span>
+    </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-inscricoes">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 11 12 14 22 4"></polyline>
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+      </svg>
+      <span>Inscrições</span>
+    </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-certificados">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="6"></circle>
+        <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path>
+      </svg>
+      <span>Certificados</span>
+    </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-perfil">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+      <span>Perfil</span>
+    </button>
+  </nav>
+
+  <script src="js/api.js?v=4"></script>
+  <script src="js/events.js?v=4"></script>
+</body>
+</html>
