@@ -16,6 +16,10 @@
   box-sizing: border-box;
 }
 
+html {
+  overflow-x: hidden;
+}
+
 body {
   background-color: var(--bg-page);
   color: var(--text-main);
@@ -23,6 +27,7 @@ body {
   font-size: 14px;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
 }
 
 .auth-shell {
@@ -36,17 +41,22 @@ body {
 }
 
 .app-shell {
-  width: 100%;
+  width: calc(100% - 240px);
   min-height: 100vh;
   margin: 0;
   background-color: var(--bg-card);
-  padding: 20px 18px 88px;
+  padding: 20px 18px 20px;
+  margin-left: 240px;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 @media (min-width: 768px) {
   .app-shell {
-    max-width: 100%;
-    padding: 28px 48px 96px;
+    width: calc(100% - 240px);
+    padding: 28px 36px 28px;
+    margin-left: 240px;
+    box-sizing: border-box;
   }
 
   .macro-grid {
