@@ -87,32 +87,74 @@
     }
     .bottom-nav {
       position: fixed;
-      bottom: 0;
       left: 0;
-      width: 100%;
+      top: 0;
+      height: 100vh;
+      width: 240px;
       background-color: #ffffff;
-      border-top: 1px solid var(--border-soft);
+      border-right: 1px solid var(--border-soft);
       display: flex;
-      justify-content: space-around;
-      padding: 9px 8px;
+      flex-direction: column;
+      padding: 24px 12px;
+      gap: 8px;
       z-index: 100;
+      overflow-y: auto;
     }
     .nav-tab-btn {
       background: none;
       border: none;
       color: var(--text-muted);
-      font-size: 0.76rem;
+      font-size: 0.95rem;
       font-weight: 500;
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
-      gap: 3px;
+      gap: 12px;
       cursor: pointer;
-      padding: 2px 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .nav-tab-btn:hover {
+      background-color: #f8fafc;
+      color: var(--primary);
     }
     .nav-tab-btn.active {
+      background-color: #eff6ff;
       color: var(--primary);
       font-weight: 600;
+    }
+    .app-shell {
+      margin-left: 240px;
+    }
+
+    @media (max-width: 768px) {
+      .bottom-nav {
+        width: 100%;
+        height: auto;
+        flex-direction: row;
+        border-right: none;
+        border-bottom: 1px solid var(--border-soft);
+        padding: 8px;
+        gap: 4px;
+        bottom: auto;
+        top: auto;
+        position: relative;
+      }
+      .nav-tab-btn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 8px 12px;
+        font-size: 0.75rem;
+      }
+      .nav-tab-btn span {
+        display: none;
+      }
+      .app-shell {
+        margin-left: 0;
+        padding: 20px 18px 20px;
+      }
     }
     .qr-box {
       background-color: #f8fafc;
@@ -185,7 +227,6 @@
 <body>
   <main class="app-shell">
     <header class="d-flex align-items-center justify-content-between mb-4">
-      <div class="brand-title">Event<span>Hub</span></div>
       <span id="header-user-name" class="small text-muted fw-medium"></span>
     </header>
 
@@ -203,17 +244,22 @@
           <h1 class="h5 fw-bold mb-0">Eventos Acadêmicos</h1>
           <p class="text-muted small mb-0">Selecione um evento para ver palestras, minicursos e programação.</p>
         </div>
-        <div class="search-wrapper" style="min-width: 280px;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input
-            type="search"
-            id="search-macro"
-            class="form-control-clean"
-            placeholder="Buscar evento (ex: SIC)..."
-          />
+        <div style="display: flex; gap: 2; align-items: center; flex-wrap: wrap;">
+          <button type="button" id="btn-criar-evento" class="btn btn-primary-clean" style="width: auto; padding: 11px 20px; font-size: 0.92rem;" data-role-create-events>
+            + Novo Evento
+          </button>
+          <div class="search-wrapper" style="flex: 1; max-width: 400px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="search"
+              id="search-macro"
+              class="form-control-clean"
+              placeholder="Buscar evento (ex: SIC)..."
+            />
+          </div>
         </div>
       </div>
 
@@ -238,7 +284,7 @@
           <button type="button" class="filter-pill" data-filter="ACADEMIC_WEEK">Apresentações</button>
         </div>
 
-        <div class="search-wrapper" style="min-width: 260px;">
+        <div class="search-wrapper" style="flex: 1; max-width: 350px;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -262,6 +308,50 @@
       </button>
 
       <div id="detalhe-conteudo"></div>
+    </section>
+
+    <!-- SUB-TELA: CRIAR/EDITAR EVENTO -->
+    <section id="tab-criar-evento" class="d-none">
+      <button type="button" id="btn-voltar-eventos" class="btn btn-sm btn-link text-decoration-none p-0 text-dark mb-3">
+        ← Voltar para Eventos
+      </button>
+
+      <div class="mb-4">
+        <h1 class="h5 fw-bold mb-1">Criar Novo Evento</h1>
+        <p class="text-muted small mb-0">Preencha os dados abaixo para criar um novo evento acadêmico.</p>
+      </div>
+
+      <form id="form-criar-evento" class="d-flex flex-column gap-3" style="max-width: 600px;">
+        <div>
+          <label class="small fw-medium text-dark mb-2 d-block">Nome do Evento</label>
+          <input type="text" id="evento-nome" class="form-control-clean" placeholder="Ex: Semana de Integração Científica" required />
+        </div>
+
+        <div>
+          <label class="small fw-medium text-dark mb-2 d-block">Descrição</label>
+          <textarea id="evento-descricao" class="form-control-clean" placeholder="Descrição do evento..." rows="4" required></textarea>
+        </div>
+
+        <div>
+          <label class="small fw-medium text-dark mb-2 d-block">Data de Início</label>
+          <input type="datetime-local" id="evento-data-inicio" class="form-control-clean" required />
+        </div>
+
+        <div>
+          <label class="small fw-medium text-dark mb-2 d-block">Data de Término</label>
+          <input type="datetime-local" id="evento-data-termino" class="form-control-clean" required />
+        </div>
+
+        <div>
+          <label class="small fw-medium text-dark mb-2 d-block">Capacidade (vagas)</label>
+          <input type="number" id="evento-capacidade" class="form-control-clean" placeholder="100" min="1" required />
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button type="submit" class="btn btn-primary-clean" style="flex: 1;">Criar Evento</button>
+          <button type="button" id="btn-cancelar-evento" class="btn btn-primary-clean" style="flex: 1; background-color: #64748b;">Cancelar</button>
+        </div>
+      </form>
     </section>
 
     <!-- ABA 2: MINHAS INSCRIÇÕES -->
@@ -331,45 +421,59 @@
               <input class="form-check-input m-0" type="checkbox" id="perfil-notificacoes" />
             </div>
           </div>
-
-          <div>
-            <button type="button" id="btn-sair" class="btn btn-outline-danger btn-sm w-100 rounded-3 py-2 fw-medium">
-              Sair da conta
-            </button>
-          </div>
         </div>
       </div>
     </section>
   </main>
 
   <nav class="bottom-nav">
-    <button type="button" class="nav-tab-btn active" data-target="tab-eventos">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 20px; padding: 8px 14px;">
+      <div style="font-size: 1.3rem; font-weight: 700; color: var(--text-main);">
+        Event<span style="color: var(--primary);">Hub</span>
+      </div>
+    </div>
+
+    <button type="button" class="nav-tab-btn active" data-target="tab-eventos" title="Eventos">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
         <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
         <polyline points="9 22 9 12 15 12 15 22"></polyline>
       </svg>
       <span>Eventos</span>
     </button>
-    <button type="button" class="nav-tab-btn" data-target="tab-inscricoes">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+
+    <button type="button" class="nav-tab-btn" data-target="tab-inscricoes" title="Inscrições">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
         <polyline points="9 11 12 14 22 4"></polyline>
         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
       </svg>
       <span>Inscrições</span>
     </button>
-    <button type="button" class="nav-tab-btn" data-target="tab-certificados">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+
+    <button type="button" class="nav-tab-btn" data-target="tab-certificados" title="Certificados">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
         <circle cx="12" cy="8" r="6"></circle>
         <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path>
       </svg>
       <span>Certificados</span>
     </button>
-    <button type="button" class="nav-tab-btn" data-target="tab-perfil">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+
+    <button type="button" class="nav-tab-btn" data-target="tab-perfil" title="Perfil">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
         <circle cx="12" cy="7" r="4"></circle>
       </svg>
       <span>Perfil</span>
+    </button>
+
+    <div style="flex: 1;"></div>
+
+    <button type="button" id="btn-sair" class="nav-tab-btn" title="Sair da conta" style="background-color: #dc2626; color: #ffffff; border-top: 1px solid var(--border-soft); padding-top: 16px; margin-top: 8px; font-weight: 600;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+        <polyline points="16 17 21 12 16 7"></polyline>
+        <line x1="21" y1="12" x2="9" y2="12"></line>
+      </svg>
+      <span>Sair</span>
     </button>
   </nav>
 
