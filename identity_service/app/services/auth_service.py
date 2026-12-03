@@ -45,9 +45,25 @@ def require_role(*allowed_roles):
     return decorator
 
 def seed_default_admin():
+    # Create default ADMIN user
     admin_email = "admin@eventhub.edu.br"
     if not User.query.filter_by(email=admin_email).first():
         admin = User(name="Administrador Geral", email=admin_email, role="ADMIN")
         admin.set_password("Admin@123")
         db.session.add(admin)
-        db.session.commit()
+
+    # Create default ORGANIZER user
+    organizer_email = "organizer@eventhub.edu.br"
+    if not User.query.filter_by(email=organizer_email).first():
+        organizer = User(name="Organizador de Eventos", email=organizer_email, role="ORGANIZER")
+        organizer.set_password("Org@123")
+        db.session.add(organizer)
+
+    # Create default PARTICIPANT user
+    participant_email = "participant@eventhub.edu.br"
+    if not User.query.filter_by(email=participant_email).first():
+        participant = User(name="Participante Padrão", email=participant_email, role="PARTICIPANT")
+        participant.set_password("Part@123")
+        db.session.add(participant)
+
+    db.session.commit()
