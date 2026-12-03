@@ -245,7 +245,8 @@
           <p class="text-muted small mb-0">Selecione um evento para ver palestras, minicursos e programação.</p>
         </div>
         <div style="display: flex; gap: 2; align-items: center; flex-wrap: wrap;">
-          <button type="button" id="btn-criar-evento" class="btn btn-primary-clean" style="width: auto; padding: 11px 20px; font-size: 0.92rem;" data-role-create-events>
+          <button type="button" id="btn-cadastrar-organizador" class="btn btn-primary-clean" style="width: auto; padding: 11px 20px;" data-role-admin-only hidden>+ Novo Organizador</button>
+          <button type="button" id="btn-criar-evento" class="btn btn-primary-clean" style="width: auto; padding: 11px 20px; font-size: 0.92rem;" data-role-create-events hidden>
             + Novo Evento
           </button>
           <div class="search-wrapper" style="flex: 1; max-width: 400px;">
@@ -324,7 +325,7 @@
       <form id="form-criar-evento" class="d-flex flex-column gap-3" style="max-width: 600px;">
         <div>
           <label class="small fw-medium text-dark mb-2 d-block">Nome do Evento</label>
-          <input type="text" id="evento-nome" class="form-control-clean" placeholder="Ex: Semana de Integração Científica" required />
+          <input type="text" id="evento-nome" maxlength="200" class="form-control-clean" placeholder="Ex: Semana de Integração Científica" required />
         </div>
 
         <div>
@@ -332,6 +333,16 @@
           <textarea id="evento-descricao" class="form-control-clean" placeholder="Descrição do evento..." rows="4" required></textarea>
         </div>
 
+        <div>
+          <label for="evento-tipo" class="small fw-medium text-dark mb-2 d-block">Tipo de evento</label>
+          <select id="evento-tipo" class="form-control-clean" required>
+            <option value="">Selecione</option><option value="LECTURE">Palestra</option><option value="WORKSHOP">Minicurso</option><option value="COURSE">Curso</option><option value="ACADEMIC_WEEK">Semana acadêmica</option><option value="OTHER">Outro</option>
+          </select>
+        </div>
+        <div>
+          <label for="evento-local" class="small fw-medium text-dark mb-2 d-block">Local</label>
+          <input id="evento-local" class="form-control-clean" maxlength="200" required />
+        </div>
         <div>
           <label class="small fw-medium text-dark mb-2 d-block">Data de Início</label>
           <input type="datetime-local" id="evento-data-inicio" class="form-control-clean" required />
@@ -344,13 +355,27 @@
 
         <div>
           <label class="small fw-medium text-dark mb-2 d-block">Capacidade (vagas)</label>
-          <input type="number" id="evento-capacidade" class="form-control-clean" placeholder="100" min="1" required />
+          <input type="number" id="evento-capacidade" class="form-control-clean" placeholder="100" min="1" max="2147483647" step="1" required />
         </div>
 
         <div style="display: flex; gap: 10px;">
           <button type="submit" class="btn btn-primary-clean" style="flex: 1;">Criar Evento</button>
           <button type="button" id="btn-cancelar-evento" class="btn btn-primary-clean" style="flex: 1; background-color: #64748b;">Cancelar</button>
         </div>
+        <div id="evento-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section id="tab-cadastrar-organizador" class="d-none">
+      <button type="button" id="btn-voltar-organizador" class="btn btn-sm btn-link text-decoration-none p-0 text-dark mb-3">← Voltar para Eventos</button>
+      <h1 class="h5 fw-bold mb-1">Cadastrar Organizador</h1>
+      <p class="text-muted small mb-3">Crie uma conta com permissão de organizador.</p>
+      <form id="form-cadastrar-organizador" class="d-flex flex-column gap-3" style="max-width: 600px;">
+        <div><label for="organizador-nome" class="small fw-medium text-dark mb-2 d-block">Nome</label><input id="organizador-nome" class="form-control-clean" maxlength="120" required /></div>
+        <div><label for="organizador-email" class="small fw-medium text-dark mb-2 d-block">E-mail</label><input id="organizador-email" type="email" class="form-control-clean" maxlength="120" required /></div>
+        <div><label for="organizador-senha" class="small fw-medium text-dark mb-2 d-block">Senha</label><input id="organizador-senha" type="password" autocomplete="new-password" class="form-control-clean" required /></div>
+        <button type="submit" class="btn btn-primary-clean">Cadastrar Organizador</button>
+        <div id="organizador-feedback" class="alert d-none" role="status" aria-live="polite"></div>
       </form>
     </section>
 
@@ -478,6 +503,6 @@
   </nav>
 
   <script src="js/api.js?v=4"></script>
-  <script src="js/events.js?v=4"></script>
+  <script src="js/events.js?v=5"></script>
 </body>
 </html>
