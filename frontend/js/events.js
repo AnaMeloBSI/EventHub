@@ -11,16 +11,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const isAdmin = user.role === "ADMIN";
   const isOrganizer = user.role === "ORGANIZER";
   const isParticipant = user.role === "PARTICIPANT";
-  const canCreateEvents = isAdmin || isOrganizer;
+  const canCreateEvents = isOrganizer;
 
   // Mostrar/esconder elementos baseado no role
   document.querySelectorAll("[data-role-admin-only]").forEach(el => {
+    el.hidden = !isAdmin;
     el.style.display = isAdmin ? "" : "none";
   });
   document.querySelectorAll("[data-role-organizer-only]").forEach(el => {
     el.style.display = isOrganizer ? "" : "none";
   });
   document.querySelectorAll("[data-role-create-events]").forEach(el => {
+    el.hidden = !canCreateEvents;
     el.style.display = canCreateEvents ? "" : "none";
   });
 
@@ -57,6 +59,10 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => feedbackBox.classList.add("d-none"), 4500);
   }
 
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c]));
+  }
+
   function formatDateBR(isoStr) {
     if (!isoStr) return "Data a definir";
     const d = new Date(isoStr);
@@ -86,6 +92,8 @@ document.addEventListener("DOMContentLoaded", () => {
       LECTURE: "Palestra",
       WORKSHOP: "Minicurso",
       ACADEMIC_WEEK: "Apresentação",
+      COURSE: "Curso",
+      OTHER: "Outro",
       SEMINAR: "Seminário"
     };
     return map[(type || "").toUpperCase()] || type || "Atividade";
@@ -214,7 +222,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Botões de navegação de eventos
   document.getElementById("btn-criar-evento")?.addEventListener("click", () => {
-    switchTab("tab-criar-evento");
+    if (canCreateEvents) switchTab("tab-criar-evento");
   });
 
   document.getElementById("btn-voltar-eventos")?.addEventListener("click", () => {
@@ -225,11 +233,66 @@ document.addEventListener("DOMContentLoaded", () => {
     switchTab("tab-eventos");
   });
 
-  // Formulário de criar evento
-  document.getElementById("form-criar-evento")?.addEventListener("submit", async (e) => {
+  // Integração com as rotas protegidas existentes do API Gateway.
+  const field = (id) => document.getElementById(id).value;
+  function formFeedback(id, message, type) {
+    const box = document.getElementById(id);
+    box.textContent = message;
+    box.className = `alert alert-${type} small`;
+  }
+
+  document.getElementById("btn-cadastrar-organizador").addEventListener("click", () => {
+    if (isAdmin) switchTab("tab-cadastrar-organizador");
+  });
+  document.getElementById("btn-voltar-organizador").addEventListener("click", () => switchTab("tab-eventos"));
+  document.getElementById("form-cadastrar-organizador").addEventListener("submit", async (e) => {
     e.preventDefault();
-    showFeedback("Funcionalidade em desenvolvimento. Em breve você poderá criar eventos!", "info");
-    setTimeout(() => switchTab("tab-eventos"), 2000);
+    if (!isAdmin) return;
+    const form = e.currentTarget;
+    const btn = form.querySelector('[type="submit"]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const name = field("organizador-nome").trim();
+      const email = field("organizador-email").trim().toLowerCase();
+      const password = field("organizador-senha");
+      if (!name || !email || !password.trim()) throw new Error("Preencha todos os campos.");
+      const created = await apiRequest("/auth/users", {
+        method: "POST", body: JSON.stringify({ name, email, password, role: "ORGANIZER" })
+      });
+      form.reset();
+      formFeedback("organizador-feedback", `Organizador cadastrado: ${created.email || email}. A conta já pode entrar no sistema.`, "success");
+    } catch (err) {
+      formFeedback("organizador-feedback", err.message.includes("already exists") ? "Este e-mail já está cadastrado." : err.message, "danger");
+    } finally { btn.disabled = false; }
+  });
+
+  document.getElementById("form-criar-evento").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!canCreateEvents) return;
+    const form = e.currentTarget;
+    const btn = form.querySelector('[type="submit"]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const title = field("evento-nome").trim();
+      const description = field("evento-descricao").trim();
+      const location = field("evento-local").trim();
+      const event_type = field("evento-tipo");
+      const capacity = Number(field("evento-capacidade"));
+      const start = new Date(field("evento-data-inicio"));
+      const end = new Date(field("evento-data-termino"));
+      if (!title || !description || !location || !event_type) throw new Error("Preencha todos os campos.");
+      if (!Number.isInteger(capacity) || capacity < 1 || capacity > 2147483647) throw new Error("Informe uma capacidade válida.");
+      if (!Number.isFinite(+start) || !Number.isFinite(+end) || end <= start) throw new Error("A data de término deve ser posterior à data de início.");
+      const created = await apiRequest("/events", {
+        method: "POST", body: JSON.stringify({ title, description, location, event_type, capacity, start_at: start.toISOString(), end_at: end.toISOString() })
+      });
+      form.reset();
+      formFeedback("evento-feedback", `Evento criado com sucesso! ID: ${created.event_id}. Aguardando aprovação do administrador (PENDING).`, "success");
+    } catch (err) {
+      formFeedback("evento-feedback", err.message, "danger");
+    } finally { btn.disabled = false; }
   });
 
   document.getElementById("btn-sair")?.addEventListener("click", () => {
@@ -237,7 +300,7 @@ document.addEventListener("DOMContentLoaded", () => {
     window.location.href = "index.html";
   });
 
-  const sections = ["tab-eventos", "tab-programacao", "tab-detalhe", "tab-criar-evento", "tab-inscricoes", "tab-certificados", "tab-perfil"];
+  const sections = ["tab-eventos", "tab-programacao", "tab-detalhe", "tab-criar-evento", "tab-cadastrar-organizador", "tab-inscricoes", "tab-certificados", "tab-perfil"];
   const navButtons = document.querySelectorAll(".nav-tab-btn");
 
   function switchTab(targetId) {
@@ -245,7 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById(id)?.classList.toggle("d-none", id !== targetId);
     });
     navButtons.forEach((btn) => {
-      const isEventsGroup = (targetId === "tab-programacao" || targetId === "tab-detalhe" || targetId === "tab-criar-evento") && btn.dataset.target === "tab-eventos";
+      const isEventsGroup = (targetId === "tab-programacao" || targetId === "tab-detalhe" || targetId === "tab-criar-evento" || targetId === "tab-cadastrar-organizador") && btn.dataset.target === "tab-eventos";
       btn.classList.toggle("active", btn.dataset.target === targetId || isEventsGroup);
     });
   }
@@ -328,14 +391,14 @@ document.addEventListener("DOMContentLoaded", () => {
         ].filter(Boolean).join(" • ");
 
         return `
-          <div class="macro-card" data-macro="${g.name}">
+          <div class="macro-card" data-macro="${escapeHtml(g.name)}">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="badge-soft-blue">IFNMG • Campus Januária</span>
               <span class="small text-primary fw-semibold">Ver programação →</span>
             </div>
-            <h2 class="h6 fw-bold text-dark mb-1">${g.name}</h2>
+            <h2 class="h6 fw-bold text-dark mb-1">${escapeHtml(g.name)}</h2>
             <p class="small text-muted mb-2">${resumo}</p>
-            <div class="small text-muted">A partir de ${formatDateBR(g.earliestStart)} • ${g.location}</div>
+            <div class="small text-muted">A partir de ${formatDateBR(g.earliestStart)} • ${escapeHtml(g.location)}</div>
           </div>
         `;
       })
@@ -350,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll(".filter-pill").forEach((p) => p.classList.toggle("active", p.dataset.filter === "ALL"));
         document.getElementById("macro-header-info").innerHTML = `
           <span class="badge-soft-blue">Programação Oficial</span>
-          <h1 class="h5 fw-bold mt-2 mb-1">${selectedMacroName}</h1>
+          <h1 class="h5 fw-bold mt-2 mb-1">${escapeHtml(selectedMacroName)}</h1>
           <p class="text-muted small mb-0">Escolha uma palestra ou minicurso abaixo para ver os detalhes e fazer sua inscrição.</p>
         `;
         renderActivities();
@@ -385,8 +448,8 @@ document.addEventListener("DOMContentLoaded", () => {
               <span class="badge-soft-blue">${translateType(ev.event_type)}</span>
               ${isRegistered ? '<span class="badge-soft-green">Inscrito</span>' : `<span class="small text-muted">${restantes} vagas</span>`}
             </div>
-            <div class="fw-semibold text-dark">${cleanTitle}</div>
-            <div class="small text-muted mt-1">${formatDateBR(ev.start_at)} • ${calcDurationLabel(ev.start_at, ev.end_at)} • ${ev.location}</div>
+            <div class="fw-semibold text-dark">${escapeHtml(cleanTitle)}</div>
+            <div class="small text-muted mt-1">${formatDateBR(ev.start_at)} • ${calcDurationLabel(ev.start_at, ev.end_at)} • ${escapeHtml(ev.location)}</div>
           </div>
         `;
       })
@@ -411,15 +474,15 @@ document.addEventListener("DOMContentLoaded", () => {
     detalheEl.innerHTML = `
       <div class="d-flex gap-2 align-items-center mb-2">
         <span class="badge-soft-blue">${translateType(ev.event_type)}</span>
-        <span class="small text-muted">${macroName}</span>
+        <span class="small text-muted">${escapeHtml(macroName)}</span>
       </div>
-      <h2 class="h5 fw-bold mb-2">${cleanTitle}</h2>
+      <h2 class="h5 fw-bold mb-2">${escapeHtml(cleanTitle)}</h2>
       <p class="small text-muted mb-3">
         Início: ${formatDateBR(ev.start_at)} • Carga horária: ${duracao}<br/>
-        Local: ${ev.location}<br/>
+        Local: ${escapeHtml(ev.location)}<br/>
         Vagas disponíveis: <strong>${restantes}</strong> de ${ev.capacity}
       </p>
-      <p class="small text-dark mb-4" style="max-width: 720px;">${ev.description || "Sem descrição adicional."}</p>
+      <p class="small text-dark mb-4" style="max-width: 720px;">${escapeHtml(ev.description || "Sem descrição adicional.")}</p>
       ${
         reg
           ? `<div class="qr-box">
@@ -496,10 +559,10 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="event-item" data-reg-event-id="${reg.event_id}">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <span class="${attended ? "badge-soft-green" : "badge-soft-blue"}">${attended ? "Presença validada" : "Inscrição ativa • Ver QR Code"}</span>
-              <span class="small text-muted">${macroName}</span>
+              <span class="small text-muted">${escapeHtml(macroName)}</span>
             </div>
-            <div class="fw-semibold text-dark">${cleanTitle}</div>
-            <div class="small text-muted mt-1">${formatDateBR(ev.start_at)} • ${calcDurationLabel(ev.start_at, ev.end_at)} • ${ev.location}</div>
+            <div class="fw-semibold text-dark">${escapeHtml(cleanTitle)}</div>
+            <div class="small text-muted mt-1">${formatDateBR(ev.start_at)} • ${calcDurationLabel(ev.start_at, ev.end_at)} • ${escapeHtml(ev.location)}</div>
           </div>
         `;
       })
@@ -523,11 +586,11 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="cert-preview-card">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="badge-soft-green">Presença validada • Carga horária: ${durationLabel}</span>
-          <span class="small text-muted">${macroTitle}</span>
+          <span class="small text-muted">${escapeHtml(macroTitle)}</span>
         </div>
         <div class="small text-uppercase fw-bold text-primary mb-1" style="letter-spacing: 0.05em;">Certificado de Participação</div>
         <p class="small text-dark mb-2" style="line-height: 1.55;">
-          Parabéns, <strong>${currentName}</strong>! Certificamos sua participação com êxito na atividade <strong>"${activityTitle}"</strong> (${macroTitle}), realizada em <strong>${dateLabel}</strong>, com carga horária total de <strong>${durationLabel}</strong>.
+          Parabéns, <strong>${escapeHtml(currentName)}</strong>! Certificamos sua participação com êxito na atividade <strong>"${escapeHtml(activityTitle)}"</strong> (${escapeHtml(macroTitle)}), realizada em <strong>${dateLabel}</strong>, com carga horária total de <strong>${durationLabel}</strong>.
         </p>
         <div class="d-flex justify-content-between align-items-center mt-3">
           <span class="small text-muted">Código: EVH-2026-PADRAO</span>
@@ -551,7 +614,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="badge-soft-green">Presença validada</span>
                 <span class="small text-muted">${cert.validation_code || ""}</span>
               </div>
-              <div class="fw-semibold text-dark mb-2">${cert.event_title || "Certificado de Participação"}</div>
+              <div class="fw-semibold text-dark mb-2">${escapeHtml(cert.event_title || "Certificado de Participação")}</div>
               <button type="button" class="btn btn-sm btn-outline-primary rounded-3 btn-download-cert" data-cert-id="${cert.certificate_id}">Baixar PDF</button>
             </div>
           `)
@@ -576,7 +639,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="small text-muted mb-3">Campus Januária • Plataforma EventHub</div>
           <h2 class="h4 fw-bold mb-3">CERTIFICADO DE PARTICIPAÇÃO</h2>
           <p class="mb-3" style="line-height: 1.65;">
-            Parabéns, <strong>${currentName}</strong>! Certificamos que você participou com êxito da atividade <strong>"${activityTitle}"</strong>, integrante do evento <strong>${macroTitle}</strong>, realizada em <strong>${dateLabel}</strong>, com carga horária total de <strong>${durationLabel}</strong>.
+            Parabéns, <strong>${escapeHtml(currentName)}</strong>! Certificamos que você participou com êxito da atividade <strong>"${escapeHtml(activityTitle)}"</strong>, integrante do evento <strong>${escapeHtml(macroTitle)}</strong>, realizada em <strong>${dateLabel}</strong>, com carga horária total de <strong>${durationLabel}</strong>.
           </p>
           <div class="small text-muted mb-3">Código de autenticação: EVH-2026-PADRAO</div>
           <div class="d-flex justify-content-center gap-2">
