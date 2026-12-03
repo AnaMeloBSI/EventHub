@@ -7,6 +7,23 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
+  // Verificar permissões do usuário
+  const isAdmin = user.role === "ADMIN";
+  const isOrganizer = user.role === "ORGANIZER";
+  const isParticipant = user.role === "PARTICIPANT";
+  const canCreateEvents = isAdmin || isOrganizer;
+
+  // Mostrar/esconder elementos baseado no role
+  document.querySelectorAll("[data-role-admin-only]").forEach(el => {
+    el.style.display = isAdmin ? "" : "none";
+  });
+  document.querySelectorAll("[data-role-organizer-only]").forEach(el => {
+    el.style.display = isOrganizer ? "" : "none";
+  });
+  document.querySelectorAll("[data-role-create-events]").forEach(el => {
+    el.style.display = canCreateEvents ? "" : "none";
+  });
+
   let allActivities = [];
   let myRegistrations = [];
   let selectedMacroName = null;
@@ -128,9 +145,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const headerEl = document.getElementById("header-user-name");
     const nomeEl = document.getElementById("perfil-nome");
     const emailEl = document.getElementById("perfil-email");
+    const roleEl = document.getElementById("perfil-role");
+
     if (headerEl) headerEl.textContent = `Olá, ${firstName}`;
     if (nomeEl) nomeEl.textContent = currentName;
     if (emailEl) emailEl.textContent = user.email || "—";
+
+    // Exibir role do usuário
+    if (roleEl) {
+      const roleText = {
+        "ADMIN": "Administrador",
+        "ORGANIZER": "Organizador",
+        "PARTICIPANT": "Participante"
+      }[user.role] || user.role;
+      roleEl.textContent = roleText;
+    }
   }
 
   function updateProfileStats() {
@@ -183,12 +212,32 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Botões de navegação de eventos
+  document.getElementById("btn-criar-evento")?.addEventListener("click", () => {
+    switchTab("tab-criar-evento");
+  });
+
+  document.getElementById("btn-voltar-eventos")?.addEventListener("click", () => {
+    switchTab("tab-eventos");
+  });
+
+  document.getElementById("btn-cancelar-evento")?.addEventListener("click", () => {
+    switchTab("tab-eventos");
+  });
+
+  // Formulário de criar evento
+  document.getElementById("form-criar-evento")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    showFeedback("Funcionalidade em desenvolvimento. Em breve você poderá criar eventos!", "info");
+    setTimeout(() => switchTab("tab-eventos"), 2000);
+  });
+
   document.getElementById("btn-sair")?.addEventListener("click", () => {
     Storage.clear();
     window.location.href = "index.html";
   });
 
-  const sections = ["tab-eventos", "tab-programacao", "tab-detalhe", "tab-inscricoes", "tab-certificados", "tab-perfil"];
+  const sections = ["tab-eventos", "tab-programacao", "tab-detalhe", "tab-criar-evento", "tab-inscricoes", "tab-certificados", "tab-perfil"];
   const navButtons = document.querySelectorAll(".nav-tab-btn");
 
   function switchTab(targetId) {
@@ -196,7 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById(id)?.classList.toggle("d-none", id !== targetId);
     });
     navButtons.forEach((btn) => {
-      const isEventsGroup = (targetId === "tab-programacao" || targetId === "tab-detalhe") && btn.dataset.target === "tab-eventos";
+      const isEventsGroup = (targetId === "tab-programacao" || targetId === "tab-detalhe" || targetId === "tab-criar-evento") && btn.dataset.target === "tab-eventos";
       btn.classList.toggle("active", btn.dataset.target === targetId || isEventsGroup);
     });
   }
