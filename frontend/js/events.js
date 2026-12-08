@@ -27,6 +27,10 @@ document.addEventListener("DOMContentLoaded", () => {
     el.hidden = !canCreateEvents;
     el.style.display = canCreateEvents ? "" : "none";
   });
+  document.querySelectorAll("[data-role-participant-only]").forEach(el => {
+    el.hidden = !isParticipant;
+    el.style.display = isParticipant ? "" : "none";
+  });
 
   let allActivities = [];
   let myRegistrations = [];
@@ -259,7 +263,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateProfileStats() {
     const statInscEl = document.getElementById("perfil-stat-inscricoes");
     if (statInscEl) {
-      statInscEl.textContent = String(getActiveRegistrations().length);
+      statInscEl.textContent = isParticipant
+        ? String(getActiveRegistrations().length)
+        : "—";
     }
   }
 
@@ -345,7 +351,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isAdmin) switchTab("tab-cadastrar-organizador");
   });
 
-  document.getElementById("btn-voltar-organizador").addEventListener("click", () => {
+  document.getElementById("btn-voltar-organizador")?.addEventListener("click", () => {
     switchTab("tab-eventos");
   });
 
@@ -473,7 +479,51 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const navButtons = document.querySelectorAll(".nav-tab-btn");
 
+  // Restringe as telas conforme a função de cada perfil.
+  function canAccessTab(targetId) {
+    if (["tab-aprovacoes", "tab-cadastrar-organizador"].includes(targetId)) return isAdmin;
+    if (["tab-organizador", "tab-criar-evento"].includes(targetId)) return isOrganizer;
+    if (["tab-inscricoes", "tab-certificados"].includes(targetId)) return isParticipant;
+    if (targetId === "tab-programacao" || targetId === "tab-detalhe") return !isAdmin && !isOrganizer;
+    return ["tab-eventos", "tab-perfil"].includes(targetId);
+  }
+
+  navButtons.forEach((btn) => {
+    const allowed = canAccessTab(btn.dataset.target);
+    btn.hidden = !allowed;
+    btn.style.display = allowed ? "" : "none";
+  });
+
+  // Não exibe indicadores que a API atual não fornece (quantidade de contas por perfil).
+  document.getElementById("admin-organizers")?.closest(".stat-card")?.remove();
+  document.getElementById("admin-participants")?.closest(".stat-card")?.remove();
+
+  const adminApprovalShortcut = document.querySelector('[data-admin-target="tab-aprovacoes"]');
+  if (adminApprovalShortcut) {
+    const title = adminApprovalShortcut.querySelector(".action-title");
+    const description = adminApprovalShortcut.querySelector(".action-desc");
+    if (title) title.textContent = "Eventos para aprovar";
+    if (description) description.textContent = "Consulte os eventos enviados pelos organizadores e aprove os que estiverem corretos.";
+  }
+  const approvalSubtitle = document.querySelector("#tab-aprovacoes .admin-section-subtitle");
+  if (approvalSubtitle) {
+    approvalSubtitle.textContent = "Os eventos enviados pelos organizadores aparecerão aqui para aprovação.";
+  }
+
+  // Os atalhos do painel administrativo também precisam carregar a tela escolhida.
+  document.querySelectorAll("[data-admin-target]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const target = button.dataset.adminTarget;
+      if (!canAccessTab(target)) return;
+      if (target === "tab-aprovacoes") await loadPendingEvents();
+    });
+  });
+
   function switchTab(targetId) {
+    if (!canAccessTab(targetId)) {
+      showFeedback("Esta área não está disponível para o seu perfil.", "danger");
+      targetId = "tab-eventos";
+    }
     sections.forEach((id) => {
       document.getElementById(id)?.classList.toggle("d-none", id !== targetId);
     });
@@ -495,6 +545,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   navButtons.forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (!canAccessTab(btn.dataset.target)) {
+        showFeedback("Esta área não está disponível para o seu perfil.", "danger");
+        return;
+      }
       switchTab(btn.dataset.target);
 
       if (btn.dataset.target === "tab-eventos") {
@@ -509,12 +563,12 @@ document.addEventListener("DOMContentLoaded", () => {
         await loadOrganizerEvents();
       }
 
-      if (btn.dataset.target === "tab-inscricoes") {
+      if (btn.dataset.target === "tab-inscricoes" && isParticipant) {
         await loadRegistrations();
         renderRegistrations();
       }
 
-      if (btn.dataset.target === "tab-certificados") {
+      if (btn.dataset.target === "tab-certificados" && isParticipant) {
         certificateViewerEl?.classList.add("d-none");
         loadCertificates();
       }
@@ -723,28 +777,22 @@ document.addEventListener("DOMContentLoaded", () => {
       </p>
 
       ${
-        reg
-          ? `<div class="qr-box">
-               <div class="fw-semibold small mb-1">QR Code de Presença</div>
-               <p class="text-muted small mb-3">Mostre este código no início ou final da atividade para validar sua presença.</p>
-
-               ${
-                 isParticipant
-                   ? `<div class="d-flex justify-content-center mb-2">
-                        <div id="qr-code-container"></div>
-                      </div>
-                      <div id="qr-code-status" class="small text-muted mb-2">Carregando QR Code...</div>
-                      <div id="qr-code-label" class="small text-muted mb-3"></div>`
-                   : `<p class="small text-muted mb-3">O QR Code está disponível na área do participante.</p>`
-               }
-
-               <button type="button" id="btn-cancelar-inscricao" class="btn btn-outline-secondary btn-sm rounded-3">Cancelar inscrição</button>
-             </div>`
-          : `<div style="max-width: 340px;">
-               <button type="button" id="btn-inscrever-evento" class="btn-primary-clean" ${restantes === 0 ? "disabled" : ""}>
-                 ${restantes === 0 ? "Vagas esgotadas" : "Inscrever-se nesta atividade"}
-               </button>
-             </div>`
+        isParticipant
+          ? (reg
+              ? `<div class="qr-box">
+                   <div class="fw-semibold small mb-1">QR Code de Presença</div>
+                   <p class="text-muted small mb-3">Mostre este código no início ou final da atividade para validar sua presença.</p>
+                   <div class="d-flex justify-content-center mb-2"><div id="qr-code-container"></div></div>
+                   <div id="qr-code-status" class="small text-muted mb-2">Carregando QR Code...</div>
+                   <div id="qr-code-label" class="small text-muted mb-3"></div>
+                   <button type="button" id="btn-cancelar-inscricao" class="btn btn-outline-secondary btn-sm rounded-3">Cancelar inscrição</button>
+                 </div>`
+              : `<div style="max-width: 340px;">
+                   <button type="button" id="btn-inscrever-evento" class="btn-primary-clean" ${restantes === 0 ? "disabled" : ""}>
+                     ${restantes === 0 ? "Vagas esgotadas" : "Inscrever-se nesta atividade"}
+                   </button>
+                 </div>`)
+          : `<p class="small text-muted mt-3">${isAdmin ? "O administrador aprova os eventos enviados pelos organizadores. A inscrição é exclusiva dos participantes." : "A inscrição é exclusiva dos participantes."}</p>`
       }
     `;
 
@@ -813,6 +861,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderRegistrations() {
+    if (!isParticipant) return;
     const activeRegs = getActiveRegistrations();
 
     if (!activeRegs.length) {
@@ -997,6 +1046,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadRegistrations() {
+    if (!isParticipant) {
+      myRegistrations = [];
+      return;
+    }
     try {
       const data = await apiRequest("/registrations/me");
       myRegistrations = Array.isArray(data)
@@ -1148,6 +1201,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const data = await apiRequest("/events/pending");
       const pendingEvents = Array.isArray(data) ? data : data.events || [];
+      const pendingCountEl = document.getElementById("admin-pending-events");
+      if (pendingCountEl) pendingCountEl.textContent = String(pendingEvents.length);
       renderPendingEvents(pendingEvents);
     } catch (err) {
       pendingEventsListEl.innerHTML = `
@@ -1165,9 +1220,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!events.length) {
       pendingEventsListEl.innerHTML = `
         <div class="text-center py-5">
-          <p class="fw-semibold mb-1">Nenhum evento aguardando aprovação.</p>
+          <p class="fw-semibold mb-1">Nenhum evento para aprovar no momento.</p>
           <p class="text-muted small mb-0">
-            Os eventos cadastrados pelos organizadores aparecerão aqui.
+            Quando um organizador enviar um evento, ele aparecerá aqui para você aprovar ou rejeitar.
           </p>
         </div>
       `;
@@ -1261,17 +1316,24 @@ document.addEventListener("DOMContentLoaded", () => {
         ? evData
         : evData.events || [];
 
+      const totalEventsEl = document.getElementById("admin-total-events");
+      if (totalEventsEl && isAdmin) {
+        totalEventsEl.textContent = String(allActivities.length);
+      }
+
     } catch (err) {
       allActivities = [];
       showFeedback(`Erro ao buscar eventos: ${err.message}`, "danger");
 
     } finally {
-      await loadRegistrations();
+      if (isParticipant) {
+        await loadRegistrations();
+      }
       updateProfileStats();
       renderMacroEvents();
     }
 
-    const activeRegs = getActiveRegistrations();
+    const activeRegs = isParticipant ? getActiveRegistrations() : [];
 
     if (activeRegs.length > 0 && allActivities.length > 0) {
       const firstRegEvent = allActivities.find(
@@ -1281,9 +1343,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (firstRegEvent) {
         const { cleanTitle } = parseActivityMeta(firstRegEvent);
         const alertBanner = document.getElementById("schedule-alert");
+        const alertText = document.getElementById("schedule-alert-text");
 
-        document.getElementById("schedule-alert-text").textContent =
-          `Lembrete: "${cleanTitle}" confirmado em ${firstRegEvent.location}.`;
+        if (alertText) {
+          alertText.textContent =
+            `Lembrete: "${cleanTitle}" confirmado em ${firstRegEvent.location}.`;
+        }
 
         alertBanner?.classList.remove("d-none");
       }
