@@ -2,461 +2,470 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EventHub | Painel Administrativo</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=5">
-
-<style>
-:root {
-  --admin-bg:#f1f5f9;
-  --admin-sidebar:#111827;
-  --admin-primary:#2563eb;
-  --admin-text:#1e293b;
-  --admin-muted:#64748b;
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--admin-bg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--admin-text)}
-.admin-layout{min-height:100vh}
-.bottom-nav{
- position:fixed;left:0;top:0;width:250px;height:100vh;
- background:var(--admin-sidebar);color:white;padding:25px 16px;
- display:flex;flex-direction:column;gap:8px;z-index:100;
- border:0;overflow-y:auto
-}
-.brand{font-size:23px;font-weight:800;padding:10px 12px 30px;color:white}
-.brand span{color:#60a5fa}
-.nav-tab-btn{
- display:flex;align-items:center;gap:13px;width:100%;
- padding:13px 15px;border:0;border-radius:9px;
- background:transparent;color:#cbd5e1;text-align:left;
- font-size:14px;font-weight:500;transition:.2s
-}
-.nav-tab-btn:hover{background:#263449;color:white}
-.nav-tab-btn.active{background:#2563eb;color:white}
-.nav-tab-btn svg{width:19px;height:19px;flex-shrink:0}
-.app-shell{
- margin-left:250px;width:calc(100% - 250px);
- min-height:100vh;padding:32px 38px;background:var(--admin-bg)
-}
-.admin-topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}
-.admin-heading h1{font-size:25px;font-weight:750;margin:0}
-.admin-heading p{color:var(--admin-muted);font-size:13px;margin:5px 0 0}
-.admin-user{background:white;border:1px solid #e2e8f0;padding:10px 15px;border-radius:12px;font-size:13px}
-.admin-welcome{
- background:linear-gradient(115deg,#1d4ed8,#2563eb 60%,#3b82f6);
- color:white;border-radius:17px;padding:28px 30px;margin-bottom:25px;
- display:flex;justify-content:space-between;align-items:center;gap:20px
-}
-.admin-welcome h2{font-size:22px;font-weight:750;margin-bottom:7px}
-.admin-welcome p{margin:0;color:#dbeafe;font-size:13px}
-.admin-welcome .welcome-icon{font-size:48px;opacity:.8}
-.admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;margin-bottom:25px}
-.stat-card{background:white;border:1px solid #e5eaf1;border-radius:14px;padding:20px;min-height:130px}
-.stat-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}
-.stat-icon{width:39px;height:39px;border-radius:11px;display:grid;place-items:center;font-size:19px;background:#eff6ff}
-.stat-label{font-size:12px;color:#64748b;font-weight:600}
-.stat-number{font-size:27px;font-weight:800;color:#172554}
-.admin-content-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}
-.admin-panel{background:white;border:1px solid #e5eaf1;border-radius:14px;padding:22px;margin-bottom:20px}
-.panel-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
-.panel-heading h3{font-size:16px;font-weight:750;margin:0}
-.panel-heading p{font-size:12px;color:#64748b;margin:4px 0 0}
-.admin-action{
- display:flex;align-items:center;gap:13px;padding:14px;
- border:1px solid #e5eaf1;border-radius:11px;background:white;
- text-align:left;width:100%;margin-bottom:10px;transition:.2s
-}
-.admin-action:hover{border-color:#93c5fd;background:#f8fbff}
-.action-icon{width:38px;height:38px;border-radius:10px;background:#eff6ff;display:grid;place-items:center;font-size:18px}
-.action-title{font-weight:700;font-size:13px}
-.action-desc{font-size:11px;color:#64748b;margin-top:3px}
-.admin-badge{font-size:11px;padding:5px 9px;border-radius:20px;background:#fef3c7;color:#92400e;font-weight:700}
-.admin-section-title{font-size:21px;font-weight:750;margin-bottom:5px}
-.admin-section-subtitle{font-size:13px;color:#64748b;margin-bottom:24px}
-.admin-table-wrap{overflow-x:auto}
-.admin-table{width:100%;border-collapse:collapse;font-size:13px}
-.admin-table th{background:#f8fafc;color:#64748b;font-weight:650;padding:13px;text-align:left}
-.admin-table td{padding:13px;border-bottom:1px solid #e9eef5}
-#app-feedback{margin-bottom:20px}
-#tab-eventos,#tab-aprovacoes,#tab-cadastrar-organizador,#tab-organizador,
-#tab-inscricoes,#tab-certificados,#tab-perfil,#tab-programacao,#tab-detalhe,
-#tab-criar-evento{background:transparent}
-#tab-eventos .macro-grid,#tab-aprovacoes .events-grid,
-#tab-organizador .events-grid,#tab-inscricoes .events-grid{margin-top:15px}
-.form-control-clean{background:white;border:1px solid #dbe2ea;border-radius:9px;padding:11px 13px;width:100%}
-.btn-primary-clean{background:#2563eb;color:white;border:0;border-radius:9px;padding:11px 17px;font-weight:650}
-.btn-primary-clean:hover{background:#1d4ed8;color:white}
-#admin-dashboard[hidden]{display:none!important}
-@media(max-width:1100px){.admin-stats{grid-template-columns:repeat(2,1fr)}.admin-content-grid{grid-template-columns:1fr}}
-@media(max-width:768px){
- .bottom-nav{position:relative;width:100%;height:auto;flex-direction:row;overflow-x:auto;padding:8px;background:#111827}
- .bottom-nav .brand{display:none}
- .nav-tab-btn{width:auto;min-width:max-content;padding:10px;font-size:11px;flex-direction:column;gap:4px}
- .nav-tab-btn span{display:block}
- .app-shell{margin:0;width:100%;padding:20px 14px}
- .admin-topbar{align-items:flex-start;gap:10px}
- .admin-heading h1{font-size:21px}
- .admin-welcome{padding:20px}
- .admin-welcome .welcome-icon{display:none}
- .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .stat-card{padding:14px;min-height:115px}
- .stat-number{font-size:23px}
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventHub | Plataforma de Eventos Acadêmicos</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=7" />
 </head>
-
 <body>
-<nav class="bottom-nav">
- <div class="brand">Event<span>Hub</span></div>
+  <nav class="bottom-nav">
+    <div class="brand">Event<span>Hub</span></div>
 
- <button type="button" class="nav-tab-btn active" data-target="tab-eventos" title="Visão geral">
-  <span>▦</span><span>Visão geral</span>
- </button>
+    <button type="button" class="nav-tab-btn active" data-target="tab-eventos" title="Visão geral">
+      <span class="nav-icon">▦</span><span>Visão geral</span>
+    </button>
 
- <button type="button" class="nav-tab-btn" data-target="tab-aprovacoes" data-role-admin-only hidden>
-  <span>✓</span><span>Aprovação de eventos</span>
- </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-aprovacoes" data-role-admin-only hidden>
+      <span class="nav-icon">✓</span><span>Aprovação de eventos</span>
+    </button>
 
- <button type="button" class="nav-tab-btn" data-target="tab-cadastrar-organizador" data-role-admin-only hidden>
-  <span>＋</span><span>Organizadores</span>
- </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-eventos-aprovados" data-role-admin-only hidden>
+      <span class="nav-icon">▤</span><span>Eventos aprovados</span>
+    </button>
 
- <button type="button" class="nav-tab-btn" data-target="tab-organizador" data-role-organizer-only hidden>
-  <span>▤</span><span>Meus Eventos</span>
- </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-cadastrar-organizador" data-role-admin-only hidden>
+      <span class="nav-icon">＋</span><span>Organizadores</span>
+    </button>
 
- <button type="button" class="nav-tab-btn" data-target="tab-inscricoes">
-  <span>☑</span><span>Inscrições</span>
- </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-organizador" data-role-organizer-only hidden>
+      <span class="nav-icon">▤</span><span>Meus Eventos</span>
+    </button>
 
- <button type="button" class="nav-tab-btn" data-target="tab-certificados">
-  <span>♧</span><span>Certificados</span>
- </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-inscricoes" data-role-participant-only hidden>
+      <span class="nav-icon">☑</span><span>Inscrições</span>
+    </button>
 
- <button type="button" class="nav-tab-btn" data-target="tab-perfil">
-  <span>◉</span><span>Meu Perfil</span>
- </button>
+    <button type="button" class="nav-tab-btn" data-target="tab-certificados" data-role-participant-only hidden>
+      <span class="nav-icon">♧</span><span>Certificados</span>
+    </button>
 
- <div style="flex:1"></div>
- <button type="button" id="btn-sair" class="nav-tab-btn" style="background:#991b1b;color:white">
-  <span>↪</span><span>Sair da conta</span>
- </button>
-</nav>
+    <button type="button" class="nav-tab-btn" data-target="tab-perfil">
+      <span class="nav-icon">◉</span><span>Meu Perfil</span>
+    </button>
 
-<main class="app-shell">
- <header class="admin-topbar">
-  <div class="admin-heading">
-   <h1 id="page-heading">Visão geral</h1>
-   <p>Gerencie as atividades e informações do EventHub.</p>
-  </div>
-  <div class="admin-user">● <span id="header-user-name">Usuário</span></div>
- </header>
+    <button type="button" id="btn-sair" class="nav-tab-btn nav-logout-btn">
+      <span class="nav-icon">↪</span><span>Sair da conta</span>
+    </button>
+  </nav>
 
- <div id="app-feedback" class="alert py-2 px-3 small d-none" role="alert"></div>
+  <main class="app-shell">
+    <header class="admin-topbar">
+      <div class="admin-heading">
+        <h1 id="page-heading">Visão geral</h1>
+        <p>Gerencie as atividades e informações do EventHub — IFNMG.</p>
+      </div>
+      <div class="admin-user">
+        <span class="status-dot"></span>
+        <span id="header-user-name">Usuário</span>
+      </div>
+    </header>
 
- <!-- VISÃO GERAL / ADMINISTRADOR -->
- <section id="tab-eventos">
-
-  <div id="admin-dashboard" hidden>
-   <div class="admin-welcome">
-    <div>
-     <div class="small mb-2" style="color:#dbeafe">ÁREA ADMINISTRATIVA</div>
-     <h2>Bem-vindo ao painel de administração!</h2>
-     <p>Gerencie eventos, acompanhe solicitações e organize os acessos da plataforma.</p>
-    </div>
-    <div class="welcome-icon">⚙</div>
-   </div>
-
-   <div class="admin-stats">
-    <div class="stat-card">
-     <div class="stat-top"><span class="stat-label">EVENTOS CADASTRADOS</span><div class="stat-icon">▦</div></div>
-     <div class="stat-number" id="admin-total-events">—</div>
-     <div class="small text-muted">Eventos disponíveis no sistema</div>
-    </div>
-    <div class="stat-card">
-     <div class="stat-top"><span class="stat-label">AGUARDANDO APROVAÇÃO</span><div class="stat-icon">◷</div></div>
-     <div class="stat-number" id="admin-pending-events">—</div>
-     <div class="small text-muted">Solicitações pendentes</div>
-    </div>
-    <div class="stat-card">
-     <div class="stat-top"><span class="stat-label">ORGANIZADORES</span><div class="stat-icon">♙</div></div>
-     <div class="stat-number" id="admin-organizers">—</div>
-     <div class="small text-muted">Contas de organizadores</div>
-    </div>
-    <div class="stat-card">
-     <div class="stat-top"><span class="stat-label">PARTICIPANTES</span><div class="stat-icon">♧</div></div>
-     <div class="stat-number" id="admin-participants">—</div>
-     <div class="small text-muted">Contas de participantes</div>
-    </div>
-   </div>
-
-   <div class="admin-content-grid">
-    <div class="admin-panel">
-     <div class="panel-heading">
-      <div><h3>Atalhos administrativos</h3><p>Acesse as principais funções do sistema.</p></div>
-     </div>
-     <button type="button" class="admin-action" data-admin-target="tab-aprovacoes">
-      <div class="action-icon">✓</div>
-      <div><div class="action-title">Analisar eventos</div><div class="action-desc">Aprove ou rejeite eventos enviados pelos organizadores.</div></div>
-      <span class="admin-badge">Analisar</span>
-     </button>
-     <button type="button" class="admin-action" data-admin-target="tab-cadastrar-organizador">
-      <div class="action-icon">＋</div>
-      <div><div class="action-title">Cadastrar organizador</div><div class="action-desc">Crie novas contas com permissão de organização.</div></div>
-     </button>
-     <button type="button" class="admin-action" data-admin-target="tab-eventos" data-show-events="true">
-      <div class="action-icon">▤</div>
-      <div><div class="action-title">Consultar eventos</div><div class="action-desc">Visualize a lista de eventos disponíveis.</div></div>
-     </button>
+    <div id="schedule-alert" class="alert alert-warning d-flex justify-content-between align-items-center py-2 px-3 small d-none" role="alert">
+      <span id="schedule-alert-text"></span>
+      <button type="button" id="btn-close-alert" class="btn-close btn-sm" aria-label="Fechar"></button>
     </div>
 
-    <div class="admin-panel">
-     <div class="panel-heading"><div><h3>Atividade administrativa</h3><p>Resumo das tarefas disponíveis.</p></div></div>
-     <div class="d-flex align-items-center gap-3 py-3 border-bottom">
-      <div class="action-icon">✓</div>
-      <div><div class="action-title">Aprovação de eventos</div><div class="action-desc">Analise solicitações pendentes.</div></div>
-     </div>
-     <div class="d-flex align-items-center gap-3 py-3 border-bottom">
-      <div class="action-icon">♙</div>
-      <div><div class="action-title">Gerenciamento de organizadores</div><div class="action-desc">Cadastre novos responsáveis por eventos.</div></div>
-     </div>
-     <div class="d-flex align-items-center gap-3 py-3">
-      <div class="action-icon">▦</div>
-      <div><div class="action-title">Controle de eventos</div><div class="action-desc">Consulte os eventos da plataforma.</div></div>
-     </div>
-    </div>
-   </div>
-  </div>
+    <div id="app-feedback" class="alert py-2 px-3 small d-none" role="alert"></div>
 
-  <!-- VITRINE DE EVENTOS -->
-  <div id="public-events-view">
-   <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-    <div>
-     <h2 class="h5 fw-bold mb-0">Eventos Acadêmicos</h2>
-     <p class="text-muted small mb-0">Selecione um evento para consultar a programação.</p>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-     <button type="button" id="btn-cadastrar-organizador" class="btn btn-primary-clean" data-role-admin-only hidden>+ Novo Organizador</button>
-     <button type="button" id="btn-criar-evento" class="btn btn-primary-clean" data-role-create-events hidden>+ Novo Evento</button>
-     <div class="search-wrapper" style="max-width:300px">
-      <input type="search" id="search-macro" class="form-control-clean" placeholder="Buscar evento...">
-     </div>
-    </div>
-   </div>
-   <div id="macro-events-list" class="macro-grid">
-    <p class="text-muted small py-4 text-center">Carregando eventos...</p>
-   </div>
-  </div>
- </section>
+    <!-- VISÃO GERAL / ADMINISTRADOR E VITRINE -->
+    <section id="tab-eventos">
+      <div id="admin-dashboard" hidden>
+        <div class="admin-welcome">
+          <div>
+            <div class="small fw-bold mb-1" style="color:#dbeafe; letter-spacing: 0.06em;">ÁREA ADMINISTRATIVA</div>
+            <h2>Bem-vindo ao painel de administração!</h2>
+            <p>Gerencie eventos, acompanhe solicitações e organize os acessos da plataforma.</p>
+          </div>
+          <div class="welcome-icon">⚙</div>
+        </div>
 
- <!-- PROGRAMAÇÃO -->
- <section id="tab-programacao" class="d-none">
-  <button type="button" id="btn-voltar-macro" class="btn btn-link">← Voltar para eventos</button>
-  <div id="macro-header-info" class="mb-3"></div>
-  <div class="d-flex gap-2 flex-wrap mb-3">
-   <button class="filter-pill active" data-filter="ALL">Todos</button>
-   <button class="filter-pill" data-filter="LECTURE">Palestras</button>
-   <button class="filter-pill" data-filter="WORKSHOP">Minicursos</button>
-   <button class="filter-pill" data-filter="ACADEMIC_WEEK">Apresentações</button>
-  </div>
-  <input type="search" id="search-activities" class="form-control-clean mb-3" placeholder="Filtrar atividades">
-  <div id="activities-list" class="events-grid"></div>
- </section>
+        <div class="admin-stats">
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">EVENTOS PUBLICADOS</span>
+              <div class="stat-icon">▦</div>
+            </div>
+            <div class="stat-number" id="admin-total-events">—</div>
+            <div class="small text-muted">Eventos aprovados no sistema</div>
+          </div>
 
- <!-- DETALHE -->
- <section id="tab-detalhe" class="d-none">
-  <button type="button" id="btn-voltar-programacao" class="btn btn-link">← Voltar</button>
-  <div id="detalhe-conteudo"></div>
- </section>
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">AGUARDANDO APROVAÇÃO</span>
+              <div class="stat-icon">◷</div>
+            </div>
+            <div class="stat-number" id="admin-pending-events">—</div>
+            <div class="small text-muted">Solicitações pendentes</div>
+          </div>
+        </div>
 
- <!-- CRIAR EVENTO -->
- <section id="tab-criar-evento" class="d-none">
-  <button type="button" id="btn-voltar-eventos" class="btn btn-link">← Voltar</button>
-  <h2 class="admin-section-title">Criar novo evento</h2>
-  <p class="admin-section-subtitle">Preencha as informações do evento.</p>
-  <form id="form-criar-evento" class="d-flex flex-column gap-3" style="max-width:650px">
-   <label>Nome do evento<input id="evento-nome" maxlength="200" class="form-control-clean" required></label>
-   <label>Descrição<textarea id="evento-descricao" class="form-control-clean" rows="4" required></textarea></label>
-   <label>Tipo de evento
-    <select id="evento-tipo" class="form-control-clean" required>
-     <option value="">Selecione</option>
-     <option value="LECTURE">Palestra</option>
-     <option value="WORKSHOP">Minicurso</option>
-     <option value="COURSE">Curso</option>
-     <option value="ACADEMIC_WEEK">Semana acadêmica</option>
-     <option value="OTHER">Outro</option>
-    </select>
-   </label>
-   <label>Local<input id="evento-local" maxlength="200" class="form-control-clean" required></label>
-   <label>Data de início<input type="datetime-local" id="evento-data-inicio" class="form-control-clean" required></label>
-   <label>Data de término<input type="datetime-local" id="evento-data-termino" class="form-control-clean" required></label>
-   <label>Capacidade<input type="number" id="evento-capacidade" min="1" step="1" class="form-control-clean" required></label>
-   <div class="d-flex gap-2">
-    <button type="submit" class="btn-primary-clean flex-fill">Criar evento</button>
-    <button type="button" id="btn-cancelar-evento" class="btn btn-secondary flex-fill">Cancelar</button>
-   </div>
-   <div id="evento-feedback" class="alert d-none"></div>
-  </form>
- </section>
+        <div class="admin-content-grid">
+          <div class="admin-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Atalhos administrativos</h3>
+                <p>Acesse rapidamente as principais funções do sistema.</p>
+              </div>
+            </div>
 
- <!-- CADASTRO DE ORGANIZADOR -->
- <section id="tab-cadastrar-organizador" class="d-none">
-  <h2 class="admin-section-title">Cadastro de organizador</h2>
-  <p class="admin-section-subtitle">Crie uma conta para um responsável por eventos.</p>
-  <div class="admin-panel" style="max-width:650px">
-   <form id="form-cadastrar-organizador" class="d-flex flex-column gap-3">
-    <label>Nome<input id="organizador-nome" maxlength="120" class="form-control-clean" required></label>
-    <label>E-mail<input id="organizador-email" type="email" maxlength="120" class="form-control-clean" required></label>
-    <label>Senha<input id="organizador-senha" type="password" autocomplete="new-password" class="form-control-clean" required></label>
-    <button type="submit" class="btn-primary-clean">Cadastrar organizador</button>
-    <div id="organizador-feedback" class="alert d-none"></div>
-   </form>
-  </div>
- </section>
+            <button type="button" class="admin-action" data-admin-target="tab-aprovacoes">
+              <div class="action-icon">✓</div>
+              <div>
+                <div class="action-title">Analisar eventos</div>
+                <div class="action-desc">Aprove ou rejeite eventos enviados pelos organizadores.</div>
+              </div>
+              <span class="admin-badge">Analisar</span>
+            </button>
 
- <!-- APROVAÇÕES -->
- <section id="tab-aprovacoes" class="d-none">
-  <h2 class="admin-section-title">Aprovação de eventos</h2>
-  <p class="admin-section-subtitle">Analise os eventos enviados pelos organizadores antes de publicá-los.</p>
-  <div id="pending-events-list" class="events-grid">
-   <p class="text-muted">Carregando eventos pendentes...</p>
-  </div>
- </section>
+            <button type="button" class="admin-action" data-admin-target="tab-cadastrar-organizador">
+              <div class="action-icon">＋</div>
+              <div>
+                <div class="action-title">Cadastrar organizador</div>
+                <div class="action-desc">Crie novas contas com permissão de organização.</div>
+              </div>
+            </button>
 
- <!-- ORGANIZADOR -->
- <section id="tab-organizador" class="d-none">
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-   <div><h2 class="admin-section-title">Painel do organizador</h2><p class="admin-section-subtitle">Gerencie seus eventos e participantes.</p></div>
-   <button type="button" id="btn-atualizar-meus-eventos" class="btn btn-outline-primary btn-sm">Atualizar lista</button>
-  </div>
-  <div id="organizer-events-list" class="events-grid">
-   <p class="text-muted">Carregando seus eventos...</p>
-  </div>
-  <div id="organizer-participants-panel" class="d-none mt-4">
-   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 id="organizer-participants-title" class="h6 fw-bold">Participantes inscritos</h3>
-    <button type="button" id="btn-fechar-participantes" class="btn btn-outline-secondary btn-sm">Fechar</button>
-   </div>
-   <div id="organizer-participants-list" class="events-grid"></div>
-  </div>
- </section>
+            <button type="button" class="admin-action" id="btn-admin-ver-vitrine">
+              <div class="action-icon">▤</div>
+              <div>
+                <div class="action-title">Consultar eventos aprovados</div>
+                <div class="action-desc">Visualize os eventos publicados na plataforma.</div>
+              </div>
+            </button>
+          </div>
 
- <!-- INSCRIÇÕES -->
- <section id="tab-inscricoes" class="d-none">
-  <h2 class="admin-section-title">Minhas inscrições</h2>
-  <p class="admin-section-subtitle">Consulte suas atividades e seus QR Codes.</p>
-  <div id="registrations-list" class="events-grid"></div>
- </section>
+          <div class="admin-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Atividade administrativa</h3>
+                <p>Resumo das responsabilidades do perfil.</p>
+              </div>
+            </div>
 
- <!-- CERTIFICADOS -->
- <section id="tab-certificados" class="d-none">
-  <h2 class="admin-section-title">Meus certificados</h2>
-  <p class="admin-section-subtitle">Certificados liberados após validação de presença.</p>
-  <div id="certificates-list"></div>
-  <div id="certificate-viewer" class="d-none mt-3"></div>
- </section>
+            <div class="d-flex align-items-center gap-3 py-3 border-bottom">
+              <div class="action-icon">✓</div>
+              <div>
+                <div class="action-title">Aprovação de eventos</div>
+                <div class="action-desc">Valide propostas antes da abertura de inscrições.</div>
+              </div>
+            </div>
 
- <!-- PERFIL -->
- <section id="tab-perfil" class="d-none">
-  <h2 class="admin-section-title">Meu perfil</h2>
-  <p class="admin-section-subtitle">Informações da sua conta.</p>
-  <div class="admin-panel" style="max-width:700px">
-   <div class="d-flex align-items-center gap-3 mb-4">
-    <div id="perfil-avatar" class="avatar-circle">A</div>
-    <div><div id="perfil-nome" class="fw-bold"></div><div id="perfil-email" class="small text-muted"></div></div>
-   </div>
-   <div class="mb-3">Tipo de acesso: <span id="perfil-role" class="badge bg-primary"></span></div>
-   <div class="d-flex gap-3">
-    <div class="stat-card flex-fill"><div id="perfil-stat-inscricoes" class="stat-number">0</div><small>Inscrições ativas</small></div>
-    <div class="stat-card flex-fill"><div id="perfil-stat-certificados" class="stat-number">0</div><small>Certificados</small></div>
-   </div>
-   <hr>
-   <label class="form-check-label" for="perfil-notificacoes">Receber avisos de eventos e mudanças</label>
-   <input class="form-check-input ms-2" type="checkbox" id="perfil-notificacoes">
-  </div>
- </section>
+            <div class="d-flex align-items-center gap-3 py-3 border-bottom">
+              <div class="action-icon">♙</div>
+              <div>
+                <div class="action-title">Gerenciamento de organizadores</div>
+                <div class="action-desc">Cadastre novos responsáveis por eventos acadêmicos.</div>
+              </div>
+            </div>
 
-</main>
+            <div class="d-flex align-items-center gap-3 py-3">
+              <div class="action-icon">▦</div>
+              <div>
+                <div class="action-title">Controle de eventos</div>
+                <div class="action-desc">Acompanhe as atividades publicadas no campus.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-<script src="js/api.js?v=5"></script>
-<script src="js/events.js?v=6"></script>
+      <!-- VITRINE DE EVENTOS -->
+      <div id="public-events-view">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-1">Eventos Acadêmicos</h2>
+            <p class="text-muted small mb-0">Selecione um evento para consultar a programação e realizar inscrição.</p>
+          </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-  let user = null;
+          <div class="d-flex gap-2 flex-wrap align-items-center">
+            <button type="button" id="btn-cadastrar-organizador" class="btn-outline-clean btn-sm-clean" data-role-admin-only hidden>+ Novo Organizador</button>
+            <button type="button" id="btn-criar-evento" class="btn-primary-clean btn-sm-clean" data-role-create-events hidden>+ Novo Evento</button>
+            <div style="min-width: 240px;">
+              <input type="search" id="search-macro" class="form-control-clean" placeholder="Buscar evento..." />
+            </div>
+          </div>
+        </div>
 
-  try {
-    user = Storage.getUser();
-  } catch (error) {
-    console.error("Não foi possível identificar o usuário:", error);
-  }
+        <div id="macro-events-list" class="macro-grid">
+          <p class="text-muted small py-4 text-center">Carregando eventos...</p>
+        </div>
+      </div>
+    </section>
 
-  const isAdmin = user && user.role === "ADMIN";
-  const dashboard = document.getElementById("admin-dashboard");
-  const publicEvents = document.getElementById("public-events-view");
-  const pageHeading = document.getElementById("page-heading");
+    <!-- PROGRAMAÇÃO -->
+    <section id="tab-programacao" class="d-none">
+      <button type="button" id="btn-voltar-macro" class="btn-back-clean">← Voltar para eventos</button>
+      <div id="macro-header-info" class="mb-3"></div>
 
-  if (isAdmin) {
-    dashboard.hidden = false;
-    publicEvents.hidden = true;
-    pageHeading.textContent = "Painel administrativo";
-  }
+      <div class="d-flex gap-2 flex-wrap mb-3">
+        <button type="button" class="filter-pill active" data-filter="ALL">Todos</button>
+        <button type="button" class="filter-pill" data-filter="LECTURE">Palestras</button>
+        <button type="button" class="filter-pill" data-filter="WORKSHOP">Minicursos</button>
+        <button type="button" class="filter-pill" data-filter="ACADEMIC_WEEK">Apresentações</button>
+      </div>
 
-  document.querySelectorAll("[data-admin-target]").forEach(button => {
-    button.addEventListener("click", function () {
-      const target = this.dataset.adminTarget;
+      <div class="mb-3" style="max-width: 420px;">
+        <input type="search" id="search-activities" class="form-control-clean" placeholder="Filtrar atividades por título ou local..." />
+      </div>
 
-      document.querySelectorAll("main section").forEach(section => {
-        section.classList.add("d-none");
-      });
+      <div id="activities-list" class="events-grid"></div>
+    </section>
 
-      const destination = document.getElementById(target);
-      if (destination) destination.classList.remove("d-none");
+    <!-- DETALHE DA ATIVIDADE E QR CODE -->
+    <section id="tab-detalhe" class="d-none">
+      <button type="button" id="btn-voltar-programacao" class="btn-back-clean">← Voltar</button>
+      <div id="detalhe-conteudo" class="admin-panel"></div>
+    </section>
 
-      document.querySelectorAll(".nav-tab-btn").forEach(nav => nav.classList.remove("active"));
-      const nav = document.querySelector('.nav-tab-btn[data-target="' + target + '"]');
-      if (nav) nav.classList.add("active");
+    <!-- CRIAR EVENTO -->
+    <section id="tab-criar-evento" class="d-none" data-role-organizer-only hidden>
+      <button type="button" id="btn-voltar-eventos" class="btn-back-clean">← Voltar para eventos</button>
+      <h2 class="admin-section-title">Criar novo evento</h2>
+      <p class="admin-section-subtitle">Preencha as informações abaixo para enviar o evento para aprovação.</p>
 
-      if (target === "tab-eventos") {
-        dashboard.hidden = !isAdmin;
-        publicEvents.hidden = !isAdmin;
-        if (isAdmin) publicEvents.hidden = true;
-      }
+      <div class="admin-panel" style="max-width: 680px;">
+        <form id="form-criar-evento" class="d-flex flex-column gap-3">
+          <label class="form-label-clean">Nome do evento
+            <input id="evento-nome" maxlength="200" class="form-control-clean" placeholder="Ex.: [Semana de Tecnologia] Palestra de IA" required />
+          </label>
 
-      if (pageHeading) {
-        const titles = {
-          "tab-eventos":"Painel administrativo",
-          "tab-aprovacoes":"Aprovação de eventos",
-          "tab-cadastrar-organizador":"Cadastro de organizadores"
-        };
-        pageHeading.textContent = titles[target] || "EventHub";
-      }
-    });
-  });
+          <label class="form-label-clean">Descrição
+            <textarea id="evento-descricao" class="form-control-clean" rows="4" placeholder="Descreva os objetivos e o público-alvo da atividade..." required></textarea>
+          </label>
 
-  document.querySelectorAll(".nav-tab-btn[data-target]").forEach(button => {
-    button.addEventListener("click", function () {
-      const target = this.dataset.target;
-      const titles = {
-        "tab-eventos": isAdmin ? "Painel administrativo" : "Eventos acadêmicos",
-        "tab-aprovacoes":"Aprovação de eventos",
-        "tab-cadastrar-organizador":"Organizadores",
-        "tab-organizador":"Meus eventos",
-        "tab-inscricoes":"Minhas inscrições",
-        "tab-certificados":"Meus certificados",
-        "tab-perfil":"Meu perfil"
-      };
-      if (pageHeading) pageHeading.textContent = titles[target] || "EventHub";
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label-clean">Tipo de evento
+                <select id="evento-tipo" class="form-control-clean" required>
+                  <option value="">Selecione</option>
+                  <option value="LECTURE">Palestra</option>
+                  <option value="WORKSHOP">Minicurso</option>
+                  <option value="COURSE">Curso</option>
+                  <option value="ACADEMIC_WEEK">Semana acadêmica</option>
+                  <option value="OTHER">Outro</option>
+                </select>
+              </label>
+            </div>
 
-      if (target === "tab-eventos" && isAdmin) {
-        dashboard.hidden = false;
-        publicEvents.hidden = true;
-      }
-    });
-  });
-});
-</script>
+            <div class="col-md-6">
+              <label class="form-label-clean">Capacidade de vagas
+                <input type="number" id="evento-capacidade" min="1" step="1" class="form-control-clean" placeholder="Ex.: 60" required />
+              </label>
+            </div>
+          </div>
+
+          <label class="form-label-clean">Local
+            <input id="evento-local" maxlength="200" class="form-control-clean" placeholder="Ex.: Auditório Principal — Campus Januária" required />
+          </label>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label-clean">Data e hora de início
+                <input type="datetime-local" id="evento-data-inicio" class="form-control-clean" required />
+              </label>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label-clean">Data e hora de término
+                <input type="datetime-local" id="evento-data-termino" class="form-control-clean" required />
+              </label>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 mt-2">
+            <button type="submit" class="btn-primary-clean flex-fill">Criar evento</button>
+            <button type="button" id="btn-cancelar-evento" class="btn-secondary-clean flex-fill">Cancelar</button>
+          </div>
+
+          <div id="evento-feedback" class="alert d-none mb-0"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- CADASTRO DE ORGANIZADOR -->
+    <section id="tab-cadastrar-organizador" class="d-none" data-role-admin-only hidden>
+      <button type="button" id="btn-voltar-organizador" class="btn-back-clean">← Voltar para eventos</button>
+      <h2 class="admin-section-title">Cadastro de organizador</h2>
+      <p class="admin-section-subtitle">Crie uma conta com permissão para cadastrar e gerenciar eventos.</p>
+
+      <div class="admin-panel" style="max-width: 620px;">
+        <form id="form-cadastrar-organizador" class="d-flex flex-column gap-3">
+          <label class="form-label-clean">Nome completo
+            <input id="organizador-nome" maxlength="120" class="form-control-clean" placeholder="Nome do professor ou coordenador" required />
+          </label>
+
+          <label class="form-label-clean">E-mail institucional
+            <input id="organizador-email" type="email" maxlength="120" class="form-control-clean" placeholder="nome@ifnmg.edu.br" required />
+          </label>
+
+          <label class="form-label-clean">Senha inicial
+            <input id="organizador-senha" type="password" autocomplete="new-password" class="form-control-clean" placeholder="Crie uma senha segura" required />
+          </label>
+
+          <button type="submit" class="btn-primary-clean mt-1">Cadastrar organizador</button>
+          <div id="organizador-feedback" class="alert d-none mb-0"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- APROVAÇÕES (ADMIN) -->
+    <section id="tab-aprovacoes" class="d-none" data-role-admin-only hidden>
+      <h2 class="admin-section-title">Aprovação de eventos</h2>
+      <p class="admin-section-subtitle">Analise os eventos enviados pelos organizadores antes de publicá-los na vitrine.</p>
+
+      <div id="pending-events-list" class="events-grid">
+        <p class="text-muted">Carregando eventos pendentes...</p>
+      </div>
+    </section>
+
+    <!-- EVENTOS APROVADOS (ADMIN) -->
+    <section id="tab-eventos-aprovados" class="d-none" data-role-admin-only hidden>
+      <h2 class="admin-section-title">Eventos aprovados</h2>
+      <p class="admin-section-subtitle">Consulte os eventos que já foram aprovados e publicados na plataforma.</p>
+
+      <div id="approved-events-list" class="events-grid">
+        <p class="text-muted">Carregando eventos aprovados...</p>
+      </div>
+    </section>
+
+    <!-- PAINEL DO ORGANIZADOR + VALIDAÇÃO DE QR CODE -->
+    <section id="tab-organizador" class="d-none" data-role-organizer-only hidden>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h2 class="admin-section-title">Painel do organizador</h2>
+          <p class="admin-section-subtitle mb-0">Valide a entrada dos participantes via QR Code e acompanhe seus eventos.</p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+          <button type="button" id="btn-novo-evento-org" class="btn-primary-clean btn-sm-clean">+ Novo Evento</button>
+          <button type="button" id="btn-atualizar-meus-eventos" class="btn-outline-clean btn-sm-clean">Atualizar lista</button>
+        </div>
+      </div>
+
+      <!-- LEITOR DE QR CODE PARA CREDENCIAMENTO -->
+      <div class="scanner-card">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <h3 class="h6 fw-bold mb-1">Validar Presença por QR Code</h3>
+            <p class="small text-muted mb-0">Aponte a câmera para o QR Code do participante para consultar a inscrição e registrar presença.</p>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="button" id="btn-iniciar-scanner" class="btn-primary-clean btn-sm-clean">Abrir câmera</button>
+            <button type="button" id="btn-parar-scanner" class="btn-secondary-clean btn-sm-clean d-none">Parar câmera</button>
+          </div>
+        </div>
+
+        <div id="qr-scanner-wrapper" class="d-none mb-3">
+          <div id="qr-reader" class="qr-reader-viewport"></div>
+          <p class="small text-muted text-center mt-2 mb-0">Posicione o QR Code dentro da área tracejada.</p>
+        </div>
+
+        <form id="form-validar-qr-manual" class="d-flex gap-2 flex-wrap" style="max-width: 520px;">
+          <input type="text" id="input-qr-uuid" class="form-control-clean flex-fill" placeholder="Ou cole o código identificador lido..." autocomplete="off" />
+          <button type="submit" class="btn-outline-clean btn-sm-clean">Consultar código</button>
+        </form>
+
+        <div id="qr-scan-feedback" class="alert py-2 px-3 small d-none mt-3 mb-0" role="alert"></div>
+
+        <div id="qr-scan-result" class="scan-result-card d-none mt-3">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div id="scan-participant-avatar" class="avatar-circle">P</div>
+
+            <div class="flex-fill">
+              <div class="fw-bold text-dark fs-6" id="scan-participant-name">—</div>
+              <div class="small text-muted" id="scan-participant-email">—</div>
+            </div>
+
+            <span id="scan-registration-badge" class="badge-soft-blue">Confirmada</span>
+          </div>
+
+          <div class="small text-dark mb-3 p-3 bg-white rounded-3 border">
+            <div class="mb-1"><strong>Evento:</strong> <span id="scan-event-name">—</span></div>
+            <div class="mb-1"><strong>Situação da inscrição:</strong> <span id="scan-registration-status">—</span></div>
+            <div><strong>Situação da presença:</strong> <span id="scan-attendance-status">—</span></div>
+          </div>
+
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" id="btn-confirmar-presenca-qr" class="btn-success-clean">Confirmar presença</button>
+            <button type="button" id="btn-limpar-leitura-qr" class="btn-secondary-clean">Nova leitura</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LISTA DE EVENTOS DO ORGANIZADOR -->
+      <h3 class="h6 fw-bold mb-3">Meus eventos cadastrados</h3>
+
+      <div id="organizer-events-list" class="events-grid">
+        <p class="text-muted small py-4 text-center">Carregando seus eventos...</p>
+      </div>
+
+      <!-- PARTICIPANTES DO EVENTO SELECIONADO -->
+      <div id="organizer-participants-panel" class="admin-panel d-none mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3 id="organizer-participants-title" class="h6 fw-bold mb-0">Participantes inscritos</h3>
+          <button type="button" id="btn-fechar-participantes" class="btn-secondary-clean btn-sm-clean">Fechar lista</button>
+        </div>
+
+        <div id="organizer-participants-list" class="events-grid"></div>
+      </div>
+    </section>
+
+    <!-- INSCRIÇÕES (PARTICIPANTE) -->
+    <section id="tab-inscricoes" class="d-none" data-role-participant-only hidden>
+      <h2 class="admin-section-title">Minhas inscrições</h2>
+      <p class="admin-section-subtitle">Consulte suas atividades confirmadas e abra seu QR Code para credenciamento.</p>
+      <div id="registrations-list" class="events-grid"></div>
+    </section>
+
+    <!-- CERTIFICADOS (PARTICIPANTE) -->
+    <section id="tab-certificados" class="d-none" data-role-participant-only hidden>
+      <h2 class="admin-section-title">Meus certificados</h2>
+      <p class="admin-section-subtitle">Certificados liberados após validação de presença nas atividades.</p>
+      <div id="certificates-list"></div>
+      <div id="certificate-viewer" class="d-none mt-3"></div>
+    </section>
+
+    <!-- PERFIL -->
+    <section id="tab-perfil" class="d-none">
+      <h2 class="admin-section-title">Meu perfil</h2>
+      <p class="admin-section-subtitle">Informações e preferências da sua conta.</p>
+
+      <div class="admin-panel" style="max-width: 700px;">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div id="perfil-avatar" class="avatar-circle">A</div>
+          <div>
+            <div id="perfil-nome" class="fw-bold fs-6"></div>
+            <div id="perfil-email" class="small text-muted"></div>
+          </div>
+        </div>
+
+        <div class="mb-3">Tipo de acesso: <span id="perfil-role" class="badge-soft-blue"></span></div>
+
+        <div class="d-flex gap-3 flex-wrap" data-role-participant-only hidden>
+          <div class="stat-card flex-fill">
+            <div id="perfil-stat-inscricoes" class="stat-number">0</div>
+            <small class="text-muted">Inscrições ativas</small>
+          </div>
+
+          <div class="stat-card flex-fill">
+            <div id="perfil-stat-certificados" class="stat-number">0</div>
+            <small class="text-muted">Certificados</small>
+          </div>
+        </div>
+
+        <hr />
+
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="perfil-notificacoes" />
+          <label class="form-check-label" for="perfil-notificacoes">Receber avisos de eventos e mudanças</label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=7"></script>
+  <script src="js/events.js?v=7"></script>
 </body>
 </html>
