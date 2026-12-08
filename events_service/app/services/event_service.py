@@ -1,3 +1,4 @@
+
 from datetime import datetime
 from app.extensions import db
 from app.models.event import Event, utc_now_iso
@@ -72,6 +73,14 @@ def list_events(only_approved=True):
     if only_approved:
         query = query.filter_by(status="APPROVED")
     return query.order_by(Event.start_at.asc()).all()
+
+
+def list_my_events(organizer_id):
+    return Event.query.filter_by(
+        organizer_id=organizer_id
+    ).order_by(
+        Event.start_at.asc()
+    ).all()
 
 
 def get_event_by_id(event_id, only_approved=True):

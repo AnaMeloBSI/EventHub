@@ -1,148 +1,581 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EventHub — Acesso</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=5" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EventHub | Eventos Acadêmicos</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
   <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --navy: #172b4d;
+      --blue: #315cbd;
+      --orange: #f28b50;
+      --background: #f5f5f0;
+      --text: #26354c;
+      --muted: #778397;
+    }
+
     body {
-      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: var(--background);
+      color: var(--text);
+    }
+
+    /* CABEÇALHO */
+
+    .navbar-home {
+      height: 82px;
+      padding: 0 8%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--background);
+    }
+
+    .brand {
+      text-decoration: none;
+      font-size: 27px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -1px;
+    }
+
+    .brand span {
+      color: var(--blue);
+    }
+
+    .nav-login {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .login-circle {
+      width: 37px;
+      height: 37px;
+      border-radius: 50%;
+      background: var(--orange);
+      color: white;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      background-color: var(--bg-page);
+      font-size: 20px;
+      transition: transform .2s;
     }
-    .login-card-compact {
+
+    .nav-login:hover .login-circle {
+      transform: translateX(4px);
+    }
+
+    /* DESTAQUE PRINCIPAL */
+
+    .hero {
+      padding: 65px 8% 75px;
+      background: var(--background);
+      overflow: hidden;
+    }
+
+    .hero-layout {
+      max-width: 1250px;
+      margin: auto;
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      align-items: center;
+      gap: 55px;
+    }
+
+    .hero h1 {
+      color: var(--navy);
+      font-size: clamp(38px, 4.5vw, 58px);
+      line-height: 1.08;
+      letter-spacing: -2px;
+      font-weight: 800;
+      max-width: 600px;
+      margin-bottom: 22px;
+    }
+
+    .hero h1 span {
+      color: var(--blue);
+    }
+
+    .hero-description {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.8;
+      max-width: 490px;
+      margin-bottom: 30px;
+    }
+
+    /* PESQUISA */
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: white;
+      border: 1px solid #e4e6e3;
+      border-radius: 12px;
+      padding: 7px;
+      max-width: 550px;
+      box-shadow: 0 8px 25px rgba(23, 43, 77, .06);
+    }
+
+    .search-box input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      padding: 13px 15px;
+      font-size: 14px;
+      background: transparent;
+      color: var(--text);
+    }
+
+    .search-button {
+      background: var(--navy);
+      border: none;
+      color: white;
+      border-radius: 8px;
+      padding: 13px 21px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s;
+    }
+
+    .search-button:hover {
+      background: var(--blue);
+    }
+
+    .hero-note {
+      margin-top: 17px;
+      color: #929ba8;
+      font-size: 12px;
+    }
+
+    /* COMPOSIÇÃO VISUAL */
+
+    .hero-art {
+      min-height: 390px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .art-circle {
+      width: 310px;
+      height: 310px;
+      border-radius: 50%;
+      background: #e4e9f4;
+      position: absolute;
+    }
+
+    .art-circle::before {
+      content: "";
+      position: absolute;
+      width: 225px;
+      height: 225px;
+      border: 2px solid rgba(49, 92, 189, .25);
+      border-radius: 50%;
+      top: 42px;
+      left: 42px;
+    }
+
+    .art-center {
+      position: relative;
+      z-index: 2;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      box-shadow: 0 15px 35px rgba(23, 43, 77, .2);
+    }
+
+    .art-center strong {
+      font-size: 32px;
+      letter-spacing: -2px;
+    }
+
+    .art-center span {
+      font-size: 11px;
+      color: #dce5f7;
+      letter-spacing: 2px;
+      margin-top: 5px;
+    }
+
+    .art-dot {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: var(--orange);
+      border-radius: 50%;
+      top: 55px;
+      left: 55px;
+    }
+
+    /* EVENTOS */
+
+    .events-section {
+      background: #fff;
+      padding: 65px 8% 75px;
+    }
+
+    .events-inner {
+      max-width: 1250px;
+      margin: auto;
+    }
+
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      margin-bottom: 30px;
+      gap: 15px;
+    }
+
+    .section-kicker {
+      color: var(--orange);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 9px;
+    }
+
+    .section-heading h2 {
+      color: var(--navy);
+      font-size: 30px;
+      font-weight: 800;
+      margin-bottom: 7px;
+    }
+
+    .section-heading p {
+      color: var(--muted);
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .events-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .event-card {
+      background: #fff;
+      border: 1px solid #e9ebef;
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      min-height: 340px;
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    .event-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 28px rgba(23, 43, 77, .08);
+    }
+
+    .event-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .event-type {
+      background: #edf1fa;
+      color: var(--blue);
+      padding: 7px 11px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .event-status {
+      color: #23835b;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .event-card h3 {
+      color: var(--navy);
+      font-size: 18px;
+      line-height: 1.4;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .event-description {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .event-info {
+      border-top: 1px solid #edf0f5;
+      padding-top: 15px;
+      margin-top: auto;
+      margin-bottom: 17px;
+    }
+
+    .event-info p {
+      color: #59657a;
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .event-button {
       width: 100%;
-      max-width: 390px;
-      background-color: #ffffff;
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 28px 24px;
-      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+      background: white;
+      border: 1px solid var(--blue);
+      color: var(--blue);
+      padding: 11px;
+      border-radius: 7px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    .event-button:hover {
+      background: var(--blue);
+      color: white;
+    }
+
+    .empty-events {
+      background: #f8f9fb;
+      border: 1px solid #e7eaf1;
+      border-radius: 12px;
+      padding: 45px 20px;
+      text-align: center;
+      grid-column: 1 / -1;
+    }
+
+    .empty-events h3 {
+      font-size: 20px;
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+
+    .empty-events p {
+      color: var(--muted);
+      margin: 0;
+    }
+
+    /* RODAPÉ */
+
+    .footer-home {
+      background: var(--navy);
+      color: #d4ddef;
+      padding: 28px 8%;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .footer-home strong {
+      color: white;
+    }
+
+    /* RESPONSIVIDADE */
+
+    @media (max-width: 950px) {
+      .hero-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      .hero-art {
+        min-height: 330px;
+      }
+
+      .events-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .navbar-home {
+        height: 70px;
+        padding: 0 5%;
+      }
+
+      .brand {
+        font-size: 23px;
+      }
+
+      .hero {
+        padding: 50px 6%;
+      }
+
+      .hero h1 {
+        font-size: 39px;
+      }
+
+      .hero-art {
+        min-height: 290px;
+      }
+
+      .art-circle {
+        width: 240px;
+        height: 240px;
+      }
+
+      .art-circle::before {
+        width: 175px;
+        height: 175px;
+        top: 32px;
+        left: 32px;
+      }
+
+      .art-center {
+        width: 145px;
+        height: 145px;
+      }
+
+      .search-box {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .search-button {
+        padding: 13px;
+      }
+
+      .events-section {
+        padding: 45px 6%;
+      }
+
+      .section-heading h2 {
+        font-size: 25px;
+      }
+
+      .events-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
+
 <body>
-  <main class="login-card-compact">
-    <div class="text-center mb-4">
-      <div class="brand-title">Event<span>Hub</span></div>
-      <p class="text-muted small mb-0">IFNMG — Eventos Acadêmicos</p>
-    </div>
 
-    <div id="auth-feedback" class="alert py-2 px-3 small d-none" role="alert"></div>
+  <header class="navbar-home">
+    <a href="index.html" class="brand">
+      Event<span>Hub</span>
+    </a>
 
-    <!-- TELA 1: LOGIN -->
-    <section id="view-login">
-      <h1 class="h5 fw-bold mb-1">Entrar</h1>
-      <p class="text-muted small mb-3">Acesse sua conta para ver e se inscrever em eventos.</p>
+    <a href="login.html" class="nav-login">
+      Entrar
+      <span class="login-circle">→</span>
+    </a>
+  </header>
 
-      <form id="form-login" class="d-flex flex-column gap-3">
-        <div>
-          <input
-            type="text"
-            id="login-identificador"
-            class="form-control-clean"
-            placeholder="E-mail institucional ou CPF"
-            required
-          />
+  <main>
+
+    <section class="hero">
+      <div class="hero-layout">
+
+        <div class="hero-content">
+
+          <h1>
+            Ideias se encontram.
+            <span>Experiências acontecem.</span>
+          </h1>
+
+          <p class="hero-description">
+            Palestras, cursos, minicursos e atividades acadêmicas em um só lugar.
+            Descubra o que está acontecendo e encontre oportunidades para participar.
+          </p>
+
+          <div class="search-box">
+            <input
+              type="search"
+              id="event-search"
+              placeholder="Qual evento você deseja pesquisar?"
+              aria-label="Pesquisar eventos"
+            >
+
+            <button
+              type="button"
+              class="search-button"
+              onclick="document.getElementById('events-section').scrollIntoView({behavior:'smooth'})">
+              Pesquisar
+            </button>
+          </div>
+
+          <p class="hero-note">
+            Explore os eventos disponíveis na comunidade acadêmica.
+          </p>
         </div>
 
-        <div>
-          <input
-            type="password"
-            id="login-senha"
-            class="form-control-clean"
-            placeholder="Senha"
-            required
-          />
-          <div class="text-end mt-1">
-            <a href="#" id="link-esqueci-senha" class="small text-muted text-decoration-none">Esqueceu a senha?</a>
+        <div class="hero-art">
+          <div class="art-circle"></div>
+          <div class="art-dot"></div>
+
+          <div class="art-center">
+            <strong>EH</strong>
+            <span>EVENTHUB</span>
           </div>
         </div>
 
-        <button type="submit" class="btn-primary-clean mt-1">Entrar</button>
-      </form>
-
-      <div class="text-center mt-4">
-        <p class="small text-muted mb-2">
-          Não tem uma conta?
-          <a id="btn-ir-cadastro" class="link-clean">Criar conta</a>
-        </p>
-
-        <button type="button" id="btn-google-login" class="google-btn-subtle">
-          <svg width="16" height="16" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-          </svg>
-          ou entrar com o Google
-        </button>
       </div>
     </section>
 
-    <!-- TELA 2: CADASTRO RÁPIDO -->
-    <section id="view-cadastro" class="d-none">
-      <div class="d-flex align-items-center gap-2 mb-1">
-        <button type="button" id="btn-voltar-login" class="btn btn-sm btn-link text-decoration-none p-0 text-dark">←</button>
-        <h1 class="h5 fw-bold mb-0">Cadastro Rápido</h1>
-      </div>
-      <p class="text-muted small mb-3">Crie sua conta em segundos para participar dos eventos.</p>
+    <section class="events-section" id="events-section">
+      <div class="events-inner">
 
-      <form id="form-cadastro" class="d-flex flex-column gap-3">
-        <div>
-          <input
-            type="text"
-            id="cad-nome"
-            class="form-control-clean"
-            placeholder="Nome completo"
-            required
-          />
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Fique por dentro</p>
+            <h2>O que vem por aí?</h2>
+            <p>Confira os próximos eventos e encontre sua próxima experiência.</p>
+          </div>
         </div>
 
-        <div>
-          <input
-            type="text"
-            id="cad-identificador"
-            class="form-control-clean"
-            placeholder="E-mail institucional ou CPF"
-            required
-          />
+        <div id="events-container" class="events-grid">
+          <div class="empty-events">
+            <h3>Carregando eventos...</h3>
+            <p>Aguarde enquanto buscamos as atividades disponíveis.</p>
+          </div>
         </div>
 
-        <div>
-          <input
-            type="password"
-            id="cad-senha"
-            class="form-control-clean"
-            placeholder="Senha"
-            required
-          />
-        </div>
-
-        <div class="form-check d-flex align-items-center justify-content-between ps-0 mt-1">
-          <label class="form-check-label small text-muted" for="cad-notificacoes">
-            Receber avisos de novos eventos
-          </label>
-          <input class="form-check-input m-0" type="checkbox" id="cad-notificacoes" checked />
-        </div>
-
-        <button type="submit" class="btn-primary-clean mt-1">Criar conta</button>
-      </form>
-
-      <div class="text-center mt-3">
-        <button type="button" id="btn-google-cadastro" class="google-btn-subtle">
-          ou entrar com o Google
-        </button>
       </div>
     </section>
+
   </main>
 
-  <script src="js/api.js?v=5"></script>
-  <script src="js/auth.js?v=5"></script>
+  <footer class="footer-home">
+    <p>
+      <strong>EventHub</strong> · Plataforma de Eventos Acadêmicos
+    </p>
+    <p class="mb-0">
+      Instituto Federal do Norte de Minas Gerais · Campus Januária
+    </p>
+  </footer>
+
+  <script src="js/api.js?v=6"></script>
+  <script src="js/home.js?v=1"></script>
+
 </body>
 </html>

@@ -1,3 +1,4 @@
+
 services:
   gateway:
     build: ./api_gateway
@@ -77,10 +78,12 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       EVENTS_SERVICE_URL: http://events-service:5004
+      IDENTITY_SERVICE_URL: http://identity-service:5001
     volumes:
       - registrations_data:/app/instance
     depends_on:
       - events-service
+      - identity-service
 
   certificates-service:
     build: ./certificates_service
