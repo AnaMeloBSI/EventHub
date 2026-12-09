@@ -4,6 +4,11 @@ from app.extensions import db
 from app.models.event import Event, utc_now_iso
 
 ALLOWED_EVENT_TYPES = {"LECTURE", "WORKSHOP", "COURSE", "ACADEMIC_WEEK", "OTHER"}
+IFNMG_CAMPI = (
+    "Almenara", "Araçuaí", "Arinos", "Diamantina", "Janaúba", "Januária",
+    "Montes Claros", "Pirapora", "Porteirinha", "Salinas", "Teófilo Otoni",
+)
+DEFAULT_CAMPUS = "Januária"
 REQUIRED_FIELDS = {"title", "description", "event_type", "location", "start_at", "end_at", "capacity"}
 
 
@@ -39,6 +44,13 @@ def _validate_event_payload(data, partial=False):
             f"event_type must be one of {sorted(ALLOWED_EVENT_TYPES)}."
         )
 
+    if "campus" in data and data["campus"] not in IFNMG_CAMPI:
+        raise BusinessError(
+            400,
+            "INVALID_CAMPUS",
+            f"campus must be one of {list(IFNMG_CAMPI)}."
+        )
+
     if "capacity" in data:
         if not isinstance(data["capacity"], int) or isinstance(data["capacity"], bool) or data["capacity"] <= 0:
             raise BusinessError(400, "INVALID_CAPACITY", "capacity must be an integer greater than zero.")
@@ -57,6 +69,7 @@ def create_event(data, organizer_id):
         description=data["description"].strip(),
         event_type=data["event_type"],
         location=data["location"].strip(),
+        campus=data.get("campus") or DEFAULT_CAMPUS,
         start_at=data["start_at"],
         end_at=data["end_at"],
         capacity=data["capacity"],
@@ -105,7 +118,7 @@ def update_event(event_id, data, current_user):
     if _parse_iso_datetime(merged_end, "end_at") <= _parse_iso_datetime(merged_start, "start_at"):
         raise BusinessError(400, "INVALID_DATE_RANGE", "end_at must be later than start_at.")
 
-    for field in ("title", "description", "event_type", "location", "start_at", "end_at", "capacity"):
+    for field in ("title", "description", "event_type", "location", "campus", "start_at", "end_at", "capacity"):
         if field in data:
             val = data[field].strip() if isinstance(data[field], str) else data[field]
             setattr(event, field, val)

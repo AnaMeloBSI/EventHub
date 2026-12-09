@@ -3,6 +3,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const token = Storage.getToken();
   let user = Storage.getUser();
 
+  window.addEventListener("storage", (e) => {
+    if (e.key === null || e.key === "eventhub_token") {
+      window.location.reload();
+    }
+  });
+
   // Confere se o token guardado ainda vale (o login dura 1 hora).
   function isTokenStillValid(jwt) {
     try {
@@ -81,6 +87,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lower.includes("not found")) return "Registro não encontrado.";
     if (lower.includes("capacity") || lower.includes("full")) return "As vagas para esta atividade esgotaram.";
     if (lower.includes("already ended")) return "Este evento já foi encerrado.";
+    if (lower.includes("no registration with this code")) return "Nenhuma inscrição com este código nos seus eventos.";
+    if (lower.includes("more than one registration matches")) return "Mais de uma inscrição tem esse código. Use o código completo do QR Code.";
+    if (lower.includes("at least 8 characters")) return "O código precisa ter pelo menos 8 caracteres.";
     if (lower.includes("after attendance is confirmed")) return "Sua presença já foi confirmada, então a inscrição não pode mais ser cancelada.";
     if (lower.includes("not open for registration")) return "Este evento não está aberto para inscrições.";
     return String(msg);
@@ -210,8 +219,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  let spotsTaken = {};
+
+  async function loadSpotCounts(events = allActivities) {
+    const ids = events.map((ev) => ev.event_id).filter(Boolean);
+    if (!ids.length) return;
+    try {
+      const counts = await apiRequest(`/registrations/counts?event_ids=${ids.map(encodeURIComponent).join(",")}`);
+      spotsTaken = { ...spotsTaken, ...counts };
+    } catch (_) {}
+  }
+
   function getRemainingSpots(ev) {
     const total = Number(ev.capacity) || 0;
+    if (ev.event_id in spotsTaken) {
+      return Math.max(0, total - Number(spotsTaken[ev.event_id] || 0));
+    }
     const userRegisteredHere = getActiveRegistrations()
       .some((r) => r.event_id === ev.event_id);
     return Math.max(0, total - (userRegisteredHere ? 1 : 0));
@@ -495,6 +518,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const title = field("evento-nome").trim();
       const description = field("evento-descricao").trim();
       const location = field("evento-local").trim();
+      const campus = field("evento-campus");
       const event_type = field("evento-tipo");
       const capacity = Number(field("evento-capacidade"));
       const start = new Date(field("evento-data-inicio"));
@@ -502,6 +526,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!title || !description || !location || !event_type) {
         throw new Error("Preencha todos os campos.");
+      }
+
+      if (!campus) {
+        throw new Error("Escolha o campus do IFNMG onde a atividade vai acontecer.");
       }
 
       if (!Number.isInteger(capacity) || capacity < 1 || capacity > 2147483647) {
@@ -518,6 +546,7 @@ document.addEventListener("DOMContentLoaded", () => {
           title,
           description,
           location,
+          campus,
           event_type,
           capacity,
           start_at: start.toISOString(),
@@ -650,6 +679,7 @@ document.addEventListener("DOMContentLoaded", () => {
     switchTab(targetId);
 
     if (targetId === "tab-eventos") {
+      await loadSpotCounts();
       renderMacroEvents();
       if (isAdmin) await refreshAdminCounters();
     }
@@ -745,12 +775,14 @@ document.addEventListener("DOMContentLoaded", () => {
           name: macroName,
           items: [],
           earliestStart: ev.start_at,
-          location: ev.location
+          location: ev.location,
+          campi: new Set()
         });
       }
 
       const g = groupsMap.get(macroName);
       g.items.push(ev);
+      g.campi.add(ev.campus || "Januária");
 
       if (ev.start_at && (!g.earliestStart || ev.start_at < g.earliestStart)) {
         g.earliestStart = ev.start_at;
@@ -786,7 +818,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="month">${escapeHtml(month)}</span>
               </div>
               <div class="flex-fill">
-                <span class="badge-soft-blue">IFNMG • Campus Januária</span>
+                <span class="badge-soft-blue">IFNMG • ${g.campi.size > 1 ? "Vários campi" : `Campus ${escapeHtml([...g.campi][0] || "Januária")}`}</span>
                 <h2 class="macro-title">${escapeHtml(g.name)}</h2>
               </div>
             </div>
@@ -872,7 +904,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="badge-soft-blue">${translateType(ev.event_type)}</span>
                 ${isRegistered
                   ? '<span class="badge-soft-green">✓ Inscrito</span>'
-                  : `<span class="small text-muted">${restantes} vagas</span>`}
+                  : restantes === 0
+                    ? '<span class="badge bg-secondary">Esgotado</span>'
+                    : `<span class="small text-muted">${restantes} de ${Number(ev.capacity) || 0} vagas</span>`}
               </div>
               <div class="fw-bold text-dark">${escapeHtml(cleanTitle)}</div>
               <div class="small text-muted mt-1">🕒 ${hourRange(ev.start_at, ev.end_at)} • 📍 ${escapeHtml(ev.location)}</div>
@@ -889,9 +923,36 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  let detailPollTimer = null;
+
+  function watchDetailAttendance(ev, reg, fromSection) {
+    clearInterval(detailPollTimer);
+    detailPollTimer = setInterval(async () => {
+      const detailEl = document.getElementById("tab-detalhe");
+      const stillHere = detailEl && !detailEl.classList.contains("d-none") &&
+        detailEl.dataset.eventId === ev.event_id;
+      if (!stillHere) {
+        clearInterval(detailPollTimer);
+        return;
+      }
+      try {
+        const data = await apiRequest(`/registrations/${encodeURIComponent(reg.registration_id)}/qr`);
+        if (String(data.attendance_status || "").toUpperCase() === "PRESENT") {
+          clearInterval(detailPollTimer);
+          await loadRegistrations();
+          renderRegistrations();
+          updateProfileStats();
+          openEventDetail(ev.event_id, fromSection);
+          showFeedback("Presença confirmada! Aproveite a atividade.");
+        }
+      } catch (_) {}
+    }, 4000);
+  }
+
   function openEventDetail(eventId, fromSection = "tab-programacao") {
     const ev = allActivities.find((e) => e.event_id === eventId);
     if (!ev) return;
+    clearInterval(detailPollTimer);
 
     previousSectionBeforeDetail = fromSection;
 
@@ -911,6 +972,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       <p class="small text-muted mb-3">
         Início: ${formatDateBR(ev.start_at)} • Carga horária: ${duracao}<br/>
+        Campus: IFNMG — ${escapeHtml(ev.campus || "Januária")}<br/>
         Local: ${escapeHtml(ev.location)}<br/>
         Vagas disponíveis: <strong>${restantes}</strong> de ${ev.capacity}
       </p>
@@ -950,8 +1012,12 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
 
     // Gera o QR Code somente para o participante inscrito.
+    const detailSectionEl = document.getElementById("tab-detalhe");
+    if (detailSectionEl) detailSectionEl.dataset.eventId = ev.event_id;
+
     if (reg && isParticipant && !isPresent(reg)) {
       renderRegistrationQr(reg.registration_id);
+      watchDetailAttendance(ev, reg, fromSection);
     }
 
     document.getElementById("btn-inscrever-evento")?.addEventListener("click", async (e) => {
@@ -965,6 +1031,7 @@ document.addEventListener("DOMContentLoaded", () => {
           body: JSON.stringify({ event_id: ev.event_id })
         });
 
+        await loadSpotCounts();
         await loadRegistrations();
         updateProfileStats();
         renderActivities();
@@ -995,6 +1062,7 @@ document.addEventListener("DOMContentLoaded", () => {
           (r) => r.registration_id !== reg.registration_id
         );
 
+        await loadSpotCounts();
         await loadRegistrations();
         updateProfileStats();
         renderActivities();
@@ -1215,6 +1283,7 @@ document.addEventListener("DOMContentLoaded", () => {
       typeLabel: ev ? translateType(ev.event_type) : "Atividade",
       date: longDateBR(ev?.start_at || cert.issued_at),
       location: ev?.location || "",
+      campus: ev?.campus || "Januária",
       hours: Number(cert.workload_hours) || 1,
       issued: longDateBR(cert.issued_at),
       code: cert.validation_code || "—"
@@ -1236,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", () => {
               <div class="cert-brand">Event<span>Hub</span></div>
               <div class="cert-institution">
                 Instituto Federal do Norte de Minas Gerais
-                <small>Campus Januária</small>
+                <small>Campus ${escapeHtml(info.campus)}</small>
               </div>
             </div>
 
@@ -1276,12 +1345,12 @@ document.addEventListener("DOMContentLoaded", () => {
               <div class="cert-sign">
                 <span class="cert-sign-line"></span>
                 <strong>Coordenação de Extensão</strong>
-                <span>IFNMG — Campus Januária</span>
+                <span>IFNMG — Campus ${escapeHtml(info.campus)}</span>
               </div>
             </div>
 
             <div class="cert-footer">
-              Januária, ${escapeHtml(info.issued)}
+              ${escapeHtml(info.campus)}, ${escapeHtml(info.issued)}
               <span class="cert-dot">•</span>
               Código de autenticidade: <strong>${escapeHtml(info.code)}</strong>
             </div>
@@ -1365,9 +1434,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return true;
   }
 
-  async function loadCertificates() {
+  let lastCertificatesSignature = "";
+
+  async function loadCertificates(silent = false) {
     if (!certificatesListEl) return;
-    certificatesListEl.innerHTML = '<p class="text-muted small py-4 text-center">Carregando seus certificados...</p>';
+    if (!silent) {
+      certificatesListEl.innerHTML = '<p class="text-muted small py-4 text-center">Carregando seus certificados...</p>';
+    }
 
     try {
       await loadRegistrations();
@@ -1391,6 +1464,13 @@ document.addEventListener("DOMContentLoaded", () => {
       .filter((r) => isPresent(r))
       .map((r) => allActivities.find((e) => e.event_id === r.event_id))
       .filter((ev) => ev && !isEventEnded(ev));
+
+    const certificatesSignature = JSON.stringify([
+      myCertificates.map((c) => c.certificate_id),
+      waiting.map((ev) => ev.event_id)
+    ]);
+    if (silent && certificatesSignature === lastCertificatesSignature) return;
+    lastCertificatesSignature = certificatesSignature;
 
     const certsHtml = myCertificates.map((cert) => {
       const info = certificateData(cert);
@@ -1482,14 +1562,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const organizerParticipantsListEl = document.getElementById("organizer-participants-list");
   const organizerParticipantsTitleEl = document.getElementById("organizer-participants-title");
 
-  async function loadOrganizerEvents() {
+  let lastOrganizerSignature = "";
+
+  async function loadOrganizerEvents(silent = false) {
     if (!isOrganizer || !organizerEventsListEl) return;
-    organizerEventsListEl.innerHTML = '<p class="text-muted small py-4 text-center">Carregando seus eventos...</p>';
-    organizerParticipantsPanelEl?.classList.add("d-none");
+    if (!silent) {
+      organizerEventsListEl.innerHTML = '<p class="text-muted small py-4 text-center">Carregando seus eventos...</p>';
+      organizerParticipantsPanelEl?.classList.add("d-none");
+    }
 
     try {
       const data = await apiRequest("/events/mine");
       const events = Array.isArray(data) ? data : (data.events || []);
+      const signature = JSON.stringify(events);
+      if (silent && signature === lastOrganizerSignature) return;
+      lastOrganizerSignature = signature;
       renderOrganizerEvents(events);
     } catch (err) {
       organizerEventsListEl.innerHTML = `<p class="text-danger small py-4 text-center">Não foi possível carregar seus eventos: ${escapeHtml(err.message)}</p>`;
@@ -1529,6 +1616,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <h2 class="h6 fw-bold mb-2">${escapeHtml(ev.title || "Evento sem título")}</h2>
           <p class="small text-muted mb-2">${escapeHtml(ev.description || "Sem descrição.")}</p>
           <div class="small text-muted mb-3">
+            <div><strong>Campus:</strong> ${escapeHtml(ev.campus || "Januária")}</div>
             <div><strong>Local:</strong> ${escapeHtml(ev.location || "Não informado")}</div>
             <div><strong>Início:</strong> ${escapeHtml(formatDateBR(ev.start_at))}</div>
             <div><strong>Término:</strong> ${escapeHtml(formatDateBR(ev.end_at))}</div>
@@ -1632,6 +1720,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function clearScanFeedback() {
     scanFeedbackEl?.classList.add("d-none");
+    if (scanFeedbackEl) scanFeedbackEl.textContent = "";
   }
 
   function resetScanResult() {
@@ -1673,12 +1762,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function lookupScannedRegistration(rawText) {
-    const id = extractRegistrationId(rawText);
+    let id = extractRegistrationId(rawText);
     resetScanResult();
 
     if (!UUID_PATTERN.test(id)) {
-      showScanFeedback("Este QR Code não é de uma inscrição do EventHub.");
-      return;
+      const shortCode = id.replace(/^c[oó]d\.?:?/i, "").replace(/[^0-9a-f]/gi, "");
+      if (shortCode.length < 8) {
+        showScanFeedback("Este código não é de uma inscrição do EventHub. Use o QR Code ou as 8 letras que aparecem embaixo dele.");
+        return;
+      }
+      try {
+        const found = await apiRequest(`/registrations/lookup?code=${encodeURIComponent(shortCode)}`);
+        id = found.registration_id;
+      } catch (err) {
+        showScanFeedback(err.message);
+        return;
+      }
     }
 
     clearScanFeedback();
@@ -1880,6 +1979,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function fetchAdminEvents() {
     const data = await apiRequest("/events/all");
     adminEvents = Array.isArray(data) ? data : data.events || [];
+    await loadSpotCounts(adminEvents.filter((ev) => String(ev.status || "").toUpperCase() === "APPROVED"));
     updateAdminCounts();
     return adminEvents;
   }
@@ -2031,8 +2131,9 @@ document.addEventListener("DOMContentLoaded", () => {
             <p class="adm-ev-desc">${escapeHtml(ev.description || "Sem descrição.")}</p>
             <div class="adm-ev-meta">
               <span><span class="ico">🕒</span>${escapeHtml(timeRange(ev.start_at, ev.end_at))}</span>
+              <span><span class="ico">🏫</span>Campus ${escapeHtml(ev.campus || "Januária")}</span>
               <span><span class="ico">📍</span>${escapeHtml(ev.location || "Local não informado")}</span>
-              <span><span class="ico">👥</span>${Number(ev.capacity) || 0} vagas</span>
+              <span><span class="ico">👥</span>${ev.event_id in spotsTaken ? `${spotsTaken[ev.event_id]} de ${Number(ev.capacity) || 0} inscritos` : `${Number(ev.capacity) || 0} vagas`}</span>
             </div>
             ${(status === "REJECTED" || status === "CANCELLED") && ev.status_reason
               ? `<div class="adm-ev-reason"><strong>${reasonLabel}:</strong> ${escapeHtml(ev.status_reason)}</div>`
@@ -2316,10 +2417,113 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  let autoRefreshRunning = false;
+
+  function currentTabId() {
+    return sections.find((id) => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains("d-none");
+    });
+  }
+
+  function userIsBusy() {
+    if (document.hidden) return true;
+    if (document.body.classList.contains("nav-open") || document.body.classList.contains("cert-open")) return true;
+    if ([...document.querySelectorAll(".adm-modal-backdrop")].some((m) => !m.classList.contains("d-none"))) return true;
+    const active = document.activeElement;
+    if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return true;
+    return false;
+  }
+
+  function activitiesSignature() {
+    return JSON.stringify([
+      allActivities.map((ev) => [ev.event_id, ev.status, ev.title, ev.start_at, ev.end_at, ev.capacity, ev.location]),
+      spotsTaken
+    ]);
+  }
+
+  async function refreshActivities() {
+    const before = activitiesSignature();
+    const evData = await apiRequest("/events");
+    allActivities = Array.isArray(evData) ? evData : evData.events || [];
+    await loadSpotCounts();
+    return before !== activitiesSignature();
+  }
+
+  function registrationsSignature() {
+    return JSON.stringify(myRegistrations.map((r) => [r.registration_id, r.status, r.attendance_status]));
+  }
+
+  async function autoRefresh() {
+    if (autoRefreshRunning || userIsBusy()) return;
+    autoRefreshRunning = true;
+
+    try {
+      const tab = currentTabId();
+
+      if (tab === "tab-eventos") {
+        if (isAdmin) {
+          await refreshAdminCounters();
+        } else if (await refreshActivities()) {
+          renderMacroEvents();
+        }
+      }
+
+      if (tab === "tab-programacao" && await refreshActivities()) {
+        renderActivities();
+      }
+
+      if (tab === "tab-inscricoes" && isParticipant) {
+        const before = registrationsSignature();
+        const activitiesChanged = await refreshActivities();
+        await loadRegistrations();
+        if (activitiesChanged || before !== registrationsSignature()) {
+          renderRegistrations();
+          updateProfileStats();
+        }
+      }
+
+      if (tab === "tab-certificados" && isParticipant) {
+        await refreshActivities();
+        await loadCertificates(true);
+      }
+
+      if (tab === "tab-perfil") {
+        if (isParticipant) await loadRegistrations();
+        updateProfileStats();
+      }
+
+      if (tab === "tab-aprovacoes" && isAdmin) {
+        const participantsOpen = document.querySelector("#tab-aprovacoes .adm-ev-participants");
+        const before = JSON.stringify([adminEvents, spotsTaken]);
+        await fetchAdminEvents();
+        if (!participantsOpen && before !== JSON.stringify([adminEvents, spotsTaken])) {
+          renderAdminEvents();
+        }
+      }
+
+      if (tab === "tab-organizador" && isOrganizer) {
+        const panelOpen = organizerParticipantsPanelEl && !organizerParticipantsPanelEl.classList.contains("d-none");
+        const scanning = Boolean(html5Scanner) || (scanResultEl && !scanResultEl.classList.contains("d-none"));
+        if (!panelOpen && !scanning) await loadOrganizerEvents(true);
+      }
+    } catch (_) {
+    } finally {
+      autoRefreshRunning = false;
+    }
+  }
+
+  setInterval(autoRefresh, 15000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) autoRefresh();
+  });
+  window.addEventListener("focus", autoRefresh);
+
   async function init() {
     try {
       const evData = await apiRequest("/events");
       allActivities = Array.isArray(evData) ? evData : evData.events || [];
+      await loadSpotCounts();
       if (isAdmin) await refreshAdminCounters();
 
     } catch (err) {

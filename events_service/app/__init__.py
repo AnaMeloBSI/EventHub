@@ -42,3 +42,5 @@ def _add_missing_columns():
             conn.execute(text("ALTER TABLE events ADD COLUMN status_reason TEXT"))
         if "archived" not in columns:
             conn.execute(text("ALTER TABLE events ADD COLUMN archived BOOLEAN NOT NULL DEFAULT 0"))
+        if "campus" not in columns:
+            conn.execute(text("ALTER TABLE events ADD COLUMN campus VARCHAR(60) NOT NULL DEFAULT 'Januária'"))

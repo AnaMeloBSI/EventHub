@@ -15,6 +15,7 @@ class Event(db.Model):
     description = db.Column(db.Text, nullable=False)
     event_type = db.Column(db.String(50), nullable=False)
     location = db.Column(db.String(200), nullable=False)
+    campus = db.Column(db.String(60), nullable=False, default="Januária")
     start_at = db.Column(db.String(30), nullable=False)
     end_at = db.Column(db.String(30), nullable=False)
     capacity = db.Column(db.Integer, nullable=False)
@@ -32,6 +33,7 @@ class Event(db.Model):
             "description": self.description,
             "event_type": self.event_type,
             "location": self.location,
+            "campus": self.campus or "Januária",
             "start_at": self.start_at,
             "end_at": self.end_at,
             "capacity": self.capacity,
