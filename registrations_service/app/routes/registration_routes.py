@@ -62,6 +62,23 @@ def internal_check_attendance():
     return jsonify(result), 200
 
 
+@registration_bp.get("/registrations/counts")
+def get_registration_counts():
+    event_ids = (request.args.get("event_ids") or "").split(",")
+    counts = registration_service.count_confirmed_registrations(event_ids)
+    return jsonify(counts), 200
+
+
+@registration_bp.get("/registrations/lookup")
+@require_role("ORGANIZER", "ADMIN")
+def lookup_registration():
+    result = registration_service.lookup_registration_by_code(
+        request.args.get("code"),
+        g.current_user
+    )
+    return jsonify(result), 200
+
+
 @registration_bp.get("/registrations/me")
 @require_role("PARTICIPANT")
 def get_my_registrations():

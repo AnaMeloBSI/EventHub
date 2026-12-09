@@ -266,9 +266,32 @@
             </div>
           </div>
 
-          <label class="form-label-clean">Local
-            <input id="evento-local" maxlength="200" class="form-control-clean" placeholder="Ex.: Auditório Principal — Campus Januária" required />
-          </label>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label-clean">Campus do IFNMG
+                <select id="evento-campus" class="form-control-clean" required>
+                  <option value="">Selecione o campus</option>
+                  <option value="Almenara">Almenara</option>
+                  <option value="Araçuaí">Araçuaí</option>
+                  <option value="Arinos">Arinos</option>
+                  <option value="Diamantina">Diamantina</option>
+                  <option value="Janaúba">Janaúba</option>
+                  <option value="Januária">Januária</option>
+                  <option value="Montes Claros">Montes Claros</option>
+                  <option value="Pirapora">Pirapora</option>
+                  <option value="Porteirinha">Porteirinha</option>
+                  <option value="Salinas">Salinas</option>
+                  <option value="Teófilo Otoni">Teófilo Otoni</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="col-md-7">
+              <label class="form-label-clean">Local
+                <input id="evento-local" maxlength="200" class="form-control-clean" placeholder="Ex.: Auditório Principal" required />
+              </label>
+            </div>
+          </div>
 
           <div class="row g-3">
             <div class="col-md-6">
@@ -390,7 +413,7 @@
         </div>
 
         <form id="form-validar-qr-manual" class="d-flex gap-2 flex-wrap" style="max-width: 520px;">
-          <input type="text" id="input-qr-uuid" class="form-control-clean flex-fill" placeholder="Ou cole o código identificador lido..." autocomplete="off" />
+          <input type="text" id="input-qr-uuid" class="form-control-clean flex-fill" placeholder="Ou digite o código de 8 letras (embaixo do QR) ou cole o link..." autocomplete="off" />
           <button type="submit" class="btn-outline-clean btn-sm-clean">Consultar código</button>
         </form>
 

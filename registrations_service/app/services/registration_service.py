@@ -1,3 +1,4 @@
+import re
 
 import requests
 from flask import current_app
@@ -403,3 +404,67 @@ def check_attendance(event_id, participant_id):
         "registration_id": reg.registration_id,
         "attendance_status": reg.attendance_status
     }
+
+
+def lookup_registration_by_code(code, current_user):
+    clean = re.sub(r"[^0-9a-f]", "", str(code or "").lower())
+    if len(clean) < 8:
+        raise BusinessError(
+            400,
+            "INVALID_CODE",
+            "The code must have at least 8 characters."
+        )
+
+    candidates = Registration.query.filter(
+        Registration.registration_id.like(f"{clean[:8]}%")
+    ).all()
+    candidates = [
+        reg for reg in candidates
+        if reg.registration_id.replace("-", "").startswith(clean)
+    ]
+
+    owned = []
+    for reg in candidates:
+        try:
+            _verify_event_ownership(reg.event_id, current_user)
+        except BusinessError:
+            continue
+        owned.append(reg)
+
+    if not owned:
+        raise BusinessError(
+            404,
+            "REGISTRATION_NOT_FOUND",
+            "No registration with this code was found in your events."
+        )
+
+    if len(owned) > 1:
+        raise BusinessError(
+            409,
+            "AMBIGUOUS_CODE",
+            "More than one registration matches this code. Use the full code."
+        )
+
+    return {
+        "registration_id": owned[0].registration_id,
+        "event_id": owned[0].event_id,
+    }
+
+
+def count_confirmed_registrations(event_ids):
+    ids = [eid.strip() for eid in event_ids if eid and eid.strip()][:200]
+    counts = {eid: 0 for eid in ids}
+    if not ids:
+        return counts
+
+    rows = db.session.query(
+        Registration.event_id,
+        db.func.count(Registration.registration_id)
+    ).filter(
+        Registration.event_id.in_(ids),
+        Registration.status == "CONFIRMED"
+    ).group_by(Registration.event_id).all()
+
+    for event_id, total in rows:
+        counts[event_id] = total
+    return counts
