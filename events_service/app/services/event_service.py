@@ -1,3 +1,4 @@
+import re
 
 from datetime import datetime, timezone
 from app.extensions import db
@@ -9,6 +10,7 @@ IFNMG_CAMPI = (
     "Montes Claros", "Pirapora", "Porteirinha", "Salinas", "Teófilo Otoni",
 )
 DEFAULT_CAMPUS = "Januária"
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 REQUIRED_FIELDS = {"title", "description", "event_type", "location", "start_at", "end_at", "capacity"}
 
 
@@ -51,6 +53,14 @@ def _validate_event_payload(data, partial=False):
             f"campus must be one of {list(IFNMG_CAMPI)}."
         )
 
+    if data.get("speaker_name") is not None:
+        if not isinstance(data["speaker_name"], str) or len(data["speaker_name"].strip()) > 120:
+            raise BusinessError(400, "INVALID_SPEAKER", "speaker_name must be a text with at most 120 characters.")
+
+    if data.get("speaker_email"):
+        if not isinstance(data["speaker_email"], str) or not EMAIL_PATTERN.match(data["speaker_email"].strip()):
+            raise BusinessError(400, "INVALID_SPEAKER_EMAIL", "speaker_email must be a valid e-mail.")
+
     if "capacity" in data:
         if not isinstance(data["capacity"], int) or isinstance(data["capacity"], bool) or data["capacity"] <= 0:
             raise BusinessError(400, "INVALID_CAPACITY", "capacity must be an integer greater than zero.")
@@ -70,6 +80,8 @@ def create_event(data, organizer_id):
         event_type=data["event_type"],
         location=data["location"].strip(),
         campus=data.get("campus") or DEFAULT_CAMPUS,
+        speaker_name=_clean_optional(data.get("speaker_name")),
+        speaker_email=_clean_optional(data.get("speaker_email"), lower=True),
         start_at=data["start_at"],
         end_at=data["end_at"],
         capacity=data["capacity"],
@@ -113,6 +125,13 @@ def update_event(event_id, data, current_user):
 
     _validate_event_payload(data, partial=True)
 
+    is_admin = current_user["role"] == "ADMIN"
+    if not is_admin:
+        if event.status == "CANCELLED":
+            raise BusinessError(409, "EVENT_CANCELLED", "A cancelled event cannot be edited.")
+        if _has_ended(event):
+            raise BusinessError(409, "EVENT_FINISHED", "A finished event cannot be edited.")
+
     merged_start = data.get("start_at", event.start_at)
     merged_end = data.get("end_at", event.end_at)
     if _parse_iso_datetime(merged_end, "end_at") <= _parse_iso_datetime(merged_start, "start_at"):
@@ -122,6 +141,16 @@ def update_event(event_id, data, current_user):
         if field in data:
             val = data[field].strip() if isinstance(data[field], str) else data[field]
             setattr(event, field, val)
+
+    if "speaker_name" in data:
+        event.speaker_name = _clean_optional(data.get("speaker_name"))
+    if "speaker_email" in data:
+        event.speaker_email = _clean_optional(data.get("speaker_email"), lower=True)
+
+    if not is_admin and event.status in ("APPROVED", "REJECTED"):
+        event.status = "PENDING"
+        event.status_reason = None
+        event.archived = False
 
     event.updated_at = utc_now_iso()
     db.session.commit()
@@ -232,3 +261,12 @@ def set_event_archived(event_id, archived):
     event.updated_at = utc_now_iso()
     db.session.commit()
     return event
+
+
+def _clean_optional(value, lower=False):
+    if value is None:
+        return None
+    value = str(value).strip()
+    if lower:
+        value = value.lower()
+    return value or None

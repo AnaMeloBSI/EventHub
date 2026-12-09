@@ -1,5 +1,6 @@
 import io
 import math
+import uuid
 import jwt
 import requests
 from datetime import datetime, timezone
@@ -44,7 +45,7 @@ def generate_certificate_pdf(cert: Certificate) -> io.BytesIO:
     pdf.set_font("Helvetica", "B", 26)
     pdf.set_text_color(25, 65, 120)
     pdf.ln(22)
-    pdf.cell(0, 14, "CERTIFICADO DE PARTICIPACAO", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 14, "CERTIFICADO DE PALESTRANTE" if cert.role == "SPEAKER" else "CERTIFICADO DE PARTICIPACAO", align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_font("Helvetica", "", 12)
     pdf.set_text_color(90, 90, 90)
@@ -65,7 +66,7 @@ def generate_certificate_pdf(cert: Certificate) -> io.BytesIO:
     pdf.set_font("Helvetica", "", 14)
     pdf.set_text_color(40, 40, 40)
     texto = (
-        f"participou do evento \"{cert.event_title}\", "
+        f"{'ministrou' if cert.role == 'SPEAKER' else 'participou do'} evento \"{cert.event_title}\", "
         f"com carga horaria total de {cert.workload_hours} horas."
     ).encode("latin-1", "replace").decode("latin-1")
     pdf.multi_cell(0, 9, texto, align="C")
@@ -146,7 +147,7 @@ def issue_certificate():
     if not event_id or not participant_name:
         return error_response("VALIDATION_ERROR", "Fields event_id and participant_name are required.", 400)
 
-    existing = Certificate.query.filter_by(event_id=event_id, participant_id=participant_id).first()
+    existing = Certificate.query.filter_by(event_id=event_id, participant_id=participant_id, role="PARTICIPANT").first()
     if existing:
         res = existing.to_dict()
         res["pdf_url"] = f"/certificates/{existing.certificate_id}/pdf"
@@ -338,3 +339,137 @@ def validate_certificate(validation_code: str):
         return error_response("CERTIFICATE_NOT_FOUND", "Invalid validation code.", 404)
 
     return jsonify({"valid": True, "certificate": cert.to_dict()}), 200
+
+
+def _internal_headers():
+    return {"X-Internal-Token": current_app.config["INTERNAL_SERVICE_TOKEN"]}
+
+
+@cert_bp.route("/certificates/speaker", methods=["POST"])
+@require_auth
+def issue_speaker_certificate():
+    """
+    Emite o certificado do palestrante/ministrante de um evento encerrado (somente ADMIN)
+    ---
+    tags:
+      - Certificates
+    parameters:
+      - in: header
+        name: Authorization
+        type: string
+        required: true
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [event_id]
+          properties:
+            event_id:
+              type: string
+    responses:
+      201:
+        description: Certificado de palestrante emitido
+      400:
+        description: Evento sem palestrante informado
+      403:
+        description: Apenas ADMIN
+      404:
+        description: Evento não encontrado
+      409:
+        description: Evento ainda não terminou, não está aprovado ou o certificado já foi emitido
+    """
+    if request.current_user.get("role") != "ADMIN":
+        return error_response("FORBIDDEN", "Only ADMIN can issue speaker certificates.", 403)
+
+    event_id = ((request.get_json(silent=True) or {}).get("event_id") or "").strip()
+    if not event_id:
+        return error_response("VALIDATION_ERROR", "Field event_id is required.", 400)
+
+    try:
+        ev_resp = requests.get(
+            f"{current_app.config['EVENTS_SERVICE_URL']}/internal/events/{event_id}",
+            headers=_internal_headers(),
+            timeout=5
+        )
+    except requests.RequestException:
+        return error_response("UPSTREAM_UNAVAILABLE", "Could not reach Events Service.", 502)
+    if ev_resp.status_code != 200:
+        return error_response("EVENT_NOT_FOUND", "Event was not found.", 404)
+
+    event_data = ev_resp.json()
+    if event_data.get("status") != "APPROVED":
+        return error_response("EVENT_NOT_APPROVED", "Only approved events have speaker certificates.", 409)
+
+    start_dt = _parse_dt(event_data.get("start_at"))
+    end_dt = _parse_dt(event_data.get("end_at"))
+    if not end_dt or end_dt > datetime.now(timezone.utc):
+        return error_response("EVENT_NOT_FINISHED", "The certificate is available after the event ends.", 409)
+
+    speaker_name = (event_data.get("speaker_name") or "").strip()
+    speaker_email = (event_data.get("speaker_email") or "").strip().lower() or None
+    if not speaker_name:
+        return error_response("SPEAKER_NOT_INFORMED", "This event has no speaker informed.", 400)
+
+    existing = Certificate.query.filter_by(event_id=event_id, role="SPEAKER").first()
+    if existing:
+        return error_response("ALREADY_ISSUED", "The speaker certificate was already issued.", 409, existing.to_dict())
+
+    holder_id = None
+    if speaker_email:
+        try:
+            user_resp = requests.get(
+                f"{current_app.config['IDENTITY_SERVICE_URL']}/internal/users/by-email",
+                params={"email": speaker_email},
+                headers=_internal_headers(),
+                timeout=5
+            )
+            if user_resp.status_code == 200:
+                holder_id = user_resp.json().get("user_id")
+        except requests.RequestException:
+            holder_id = None
+
+    workload_hours = 1
+    if start_dt and end_dt > start_dt:
+        workload_hours = max(1, math.ceil((end_dt - start_dt).total_seconds() / 3600))
+
+    cert = Certificate(
+        event_id=event_id,
+        participant_id=holder_id or str(uuid.uuid4()),
+        participant_name=speaker_name,
+        event_title=(event_data.get("title") or "Evento").strip(),
+        workload_hours=workload_hours,
+        role="SPEAKER",
+        holder_email=speaker_email,
+    )
+    db.session.add(cert)
+    db.session.commit()
+
+    res = cert.to_dict()
+    res["has_account"] = bool(holder_id)
+    return jsonify(res), 201
+
+
+@cert_bp.route("/certificates/speakers", methods=["GET"])
+@require_auth
+def list_speaker_certificates():
+    """
+    Lista os certificados de palestrante já emitidos (somente ADMIN)
+    ---
+    tags:
+      - Certificates
+    parameters:
+      - in: header
+        name: Authorization
+        type: string
+        required: true
+    responses:
+      200:
+        description: Lista de certificados de palestrante
+      403:
+        description: Apenas ADMIN
+    """
+    if request.current_user.get("role") != "ADMIN":
+        return error_response("FORBIDDEN", "Only ADMIN can list speaker certificates.", 403)
+    certs = Certificate.query.filter_by(role="SPEAKER").order_by(Certificate.issued_at.desc()).all()
+    return jsonify([c.to_dict() for c in certs]), 200

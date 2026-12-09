@@ -95,10 +95,13 @@ services:
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       REGISTRATIONS_SERVICE_URL: http://registrations-service:5005
       EVENTS_SERVICE_URL: http://events-service:5004
+      IDENTITY_SERVICE_URL: http://identity-service:5001
     volumes:
       - certificates_data:/app/instance
     depends_on:
       - registrations-service
+      - events-service
+      - identity-service
 
 volumes:
   identity_data:
