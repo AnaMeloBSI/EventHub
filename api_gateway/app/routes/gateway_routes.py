@@ -76,6 +76,10 @@ def proxy_auth(path):
 @gateway_bp.route("/api/events", defaults={"path": ""}, methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @gateway_bp.route("/api/events/<path:path>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 def proxy_events(path):
+    if request.method == "PATCH" and path.endswith("/cancel"):
+        return forward_request(current_app.config["ORCHESTRATOR_SERVICE_URL"], f"events/{path}")
+    if path.endswith("/registrations"):
+        return forward_request(current_app.config["REGISTRATIONS_SERVICE_URL"], f"events/{path}")
     subpath = f"events/{path}" if path else "events"
     return forward_request(current_app.config["EVENTS_SERVICE_URL"], subpath)
 

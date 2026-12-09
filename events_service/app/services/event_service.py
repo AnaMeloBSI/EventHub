@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import datetime, timezone
 from app.extensions import db
 from app.models.event import Event, utc_now_iso
 
@@ -115,25 +115,107 @@ def update_event(event_id, data, current_user):
     return event
 
 
-def approve_event(event_id):
+ALLOWED_STATUS_FILTERS = {"PENDING", "APPROVED", "REJECTED", "CANCELLED"}
+
+
+def list_events_by_status(status=None):
+    query = Event.query
+    if status:
+        status = status.strip().upper()
+        if status not in ALLOWED_STATUS_FILTERS:
+            raise BusinessError(
+                400,
+                "INVALID_STATUS",
+                f"status must be one of {sorted(ALLOWED_STATUS_FILTERS)}."
+            )
+        query = query.filter_by(status=status)
+    return query.order_by(Event.start_at.asc()).all()
+
+
+def _clean_reason(reason):
+    if reason is None:
+        return None
+    if not isinstance(reason, str):
+        raise BusinessError(400, "INVALID_REASON", "reason must be a string.")
+    reason = reason.strip()
+    if len(reason) > 500:
+        raise BusinessError(400, "INVALID_REASON", "reason must have at most 500 characters.")
+    return reason or None
+
+
+def _get_event_or_404(event_id):
     event = db.session.get(Event, event_id)
     if not event:
         raise BusinessError(404, "EVENT_NOT_FOUND", "Event was not found.")
+    return event
+
+
+def approve_event(event_id):
+    event = _get_event_or_404(event_id)
     if event.status == "APPROVED":
         raise BusinessError(409, "ALREADY_APPROVED", "Event is already approved.")
+    if event.status == "CANCELLED":
+        raise BusinessError(409, "EVENT_CANCELLED", "A cancelled event cannot be approved.")
     event.status = "APPROVED"
+    event.status_reason = None
+    event.archived = False
     event.updated_at = utc_now_iso()
     db.session.commit()
     return event
 
 
-def reject_event(event_id):
-    event = db.session.get(Event, event_id)
-    if not event:
-        raise BusinessError(404, "EVENT_NOT_FOUND", "Event was not found.")
+def reject_event(event_id, reason=None):
+    event = _get_event_or_404(event_id)
     if event.status == "REJECTED":
         raise BusinessError(409, "ALREADY_REJECTED", "Event is already rejected.")
+    if event.status != "PENDING":
+        raise BusinessError(409, "EVENT_NOT_PENDING", "Only pending events can be rejected.")
     event.status = "REJECTED"
+    event.status_reason = _clean_reason(reason)
+    event.updated_at = utc_now_iso()
+    db.session.commit()
+    return event
+
+
+def cancel_event(event_id, reason):
+    event = _get_event_or_404(event_id)
+    reason = _clean_reason(reason)
+    if not reason:
+        raise BusinessError(400, "MISSING_REASON", "A reason is required to cancel an event.")
+    if event.status == "CANCELLED":
+        raise BusinessError(409, "ALREADY_CANCELLED", "Event is already cancelled.")
+    if event.status != "APPROVED":
+        raise BusinessError(409, "EVENT_NOT_APPROVED", "Only approved events can be cancelled.")
+    event.status = "CANCELLED"
+    event.status_reason = reason
+    event.updated_at = utc_now_iso()
+    db.session.commit()
+    return event
+
+
+def _has_ended(event):
+    end_dt = _parse_iso_datetime(event.end_at, "end_at")
+    if end_dt.tzinfo is None:
+        end_dt = end_dt.replace(tzinfo=timezone.utc)
+    return end_dt < datetime.now(timezone.utc)
+
+
+def set_event_archived(event_id, archived):
+    event = _get_event_or_404(event_id)
+    if not isinstance(archived, bool):
+        raise BusinessError(400, "INVALID_ARCHIVED", "archived must be true or false.")
+
+    can_archive = event.status in ("REJECTED", "CANCELLED") or (
+        event.status == "APPROVED" and _has_ended(event)
+    )
+    if not can_archive:
+        raise BusinessError(
+            409,
+            "EVENT_NOT_ARCHIVABLE",
+            "Only rejected, cancelled or finished events can be archived."
+        )
+
+    event.archived = archived
     event.updated_at = utc_now_iso()
     db.session.commit()
     return event

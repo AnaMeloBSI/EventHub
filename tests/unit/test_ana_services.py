@@ -175,10 +175,23 @@ def test_registrations_rules_and_attendance(registrations_client):
     assert check.status_code == 200
     assert check.get_json()["eligible"] is True
 
-    # Cancelamento pelo próprio participante
-    cancel = registrations_client.delete(
+    blocked = registrations_client.delete(
         f"/registrations/{reg_id}",
         headers={"Authorization": f"Bearer {part1_token}"},
+    )
+    assert blocked.status_code == 409
+
+    # Cancelamento pelo próprio participante
+    r2 = registrations_client.post(
+        "/internal/registrations",
+        headers={"X-Internal-Token": INTERNAL_TOKEN},
+        json={"event_id": "evt-2", "participant_id": "part-2", "capacity": 5},
+    )
+    assert r2.status_code == 201
+
+    cancel = registrations_client.delete(
+        f"/registrations/{r2.get_json()['registration_id']}",
+        headers={"Authorization": f"Bearer {part2_token}"},
     )
     assert cancel.status_code == 200
     assert cancel.get_json()["status"] == "CANCELLED"

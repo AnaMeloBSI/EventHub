@@ -20,6 +20,8 @@ class Event(db.Model):
     capacity = db.Column(db.Integer, nullable=False)
     organizer_id = db.Column(db.String(36), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="PENDING")
+    status_reason = db.Column(db.Text, nullable=True)
+    archived = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.String(30), nullable=False, default=utc_now_iso)
     updated_at = db.Column(db.String(30), nullable=False, default=utc_now_iso, onupdate=utc_now_iso)
 
@@ -35,6 +37,8 @@ class Event(db.Model):
             "capacity": self.capacity,
             "organizer_id": self.organizer_id,
             "status": self.status,
+            "status_reason": self.status_reason,
+            "archived": bool(self.archived),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }

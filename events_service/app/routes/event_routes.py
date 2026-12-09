@@ -58,6 +58,13 @@ def get_pending_events():
     ]), 200
 
 
+@event_bp.get("/events/all")
+@require_role("ADMIN")
+def get_all_events():
+    events = event_service.list_events_by_status(request.args.get("status"))
+    return jsonify([event.to_dict() for event in events]), 200
+
+
 @event_bp.get("/events/<string:event_id>")
 def get_event(event_id):
     event = event_service.get_event_by_id(event_id, only_approved=True)
@@ -93,7 +100,24 @@ def approve_event(event_id):
 @event_bp.patch("/events/<string:event_id>/reject")
 @require_role("ADMIN")
 def reject_event(event_id):
-    event = event_service.reject_event(event_id)
+    data = request.get_json(silent=True) or {}
+    event = event_service.reject_event(event_id, data.get("reason"))
+    return jsonify(event.to_dict()), 200
+
+
+@event_bp.patch("/events/<string:event_id>/cancel")
+@require_role("ADMIN")
+def cancel_event(event_id):
+    data = request.get_json(silent=True) or {}
+    event = event_service.cancel_event(event_id, data.get("reason"))
+    return jsonify(event.to_dict()), 200
+
+
+@event_bp.patch("/events/<string:event_id>/archive")
+@require_role("ADMIN")
+def archive_event(event_id):
+    data = request.get_json(silent=True) or {}
+    event = event_service.set_event_archived(event_id, data.get("archived", True))
     return jsonify(event.to_dict()), 200
 
 
