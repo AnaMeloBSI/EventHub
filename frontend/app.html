@@ -6,22 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EventHub | Plataforma de Eventos Acadêmicos</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=7" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=11" />
 </head>
 <body>
-  <nav class="bottom-nav">
-    <div class="brand">Event<span>Hub</span></div>
+  <div id="nav-backdrop" class="nav-backdrop"></div>
+
+  <nav class="bottom-nav" id="side-nav" aria-label="Menu principal">
+    <div class="nav-top">
+      <div class="brand">Event<span>Hub</span></div>
+      <button type="button" id="btn-fechar-menu" class="nav-close-btn" aria-label="Fechar menu">✕</button>
+    </div>
 
     <button type="button" class="nav-tab-btn active" data-target="tab-eventos" title="Visão geral">
       <span class="nav-icon">▦</span><span>Visão geral</span>
     </button>
 
     <button type="button" class="nav-tab-btn" data-target="tab-aprovacoes" data-role-admin-only hidden>
-      <span class="nav-icon">✓</span><span>Aprovação de eventos</span>
-    </button>
-
-    <button type="button" class="nav-tab-btn" data-target="tab-eventos-aprovados" data-role-admin-only hidden>
-      <span class="nav-icon">▤</span><span>Eventos aprovados</span>
+      <span class="nav-icon">✓</span><span>Gerenciar eventos</span>
+      <span id="nav-pending-badge" class="nav-count d-none">0</span>
     </button>
 
     <button type="button" class="nav-tab-btn" data-target="tab-cadastrar-organizador" data-role-admin-only hidden>
@@ -51,6 +56,12 @@
 
   <main class="app-shell">
     <header class="admin-topbar">
+      <span class="topbar-deco one"></span>
+      <span class="topbar-deco two"></span>
+      <span class="topbar-dot"></span>
+      <button type="button" id="btn-abrir-menu" class="menu-toggle" aria-label="Abrir menu" aria-controls="side-nav" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
       <div class="admin-heading">
         <h1 id="page-heading">Visão geral</h1>
         <p>Gerencie as atividades e informações do EventHub — IFNMG.</p>
@@ -309,23 +320,39 @@
       </div>
     </section>
 
-    <!-- APROVAÇÕES (ADMIN) -->
+    <!-- GERENCIAR EVENTOS (ADMIN) -->
     <section id="tab-aprovacoes" class="d-none" data-role-admin-only hidden>
-      <h2 class="admin-section-title">Aprovação de eventos</h2>
-      <p class="admin-section-subtitle">Analise os eventos enviados pelos organizadores antes de publicá-los na vitrine.</p>
-
-      <div id="pending-events-list" class="events-grid">
-        <p class="text-muted">Carregando eventos pendentes...</p>
+      <div class="adm-ev-header">
+        <p class="admin-section-subtitle mb-0">Aprove, rejeite ou cancele os eventos enviados pelos organizadores.</p>
+        <div class="adm-ev-search">
+          <input type="search" id="adm-ev-search" class="form-control-clean" placeholder="Buscar por título ou local..." />
+        </div>
       </div>
-    </section>
 
-    <!-- EVENTOS APROVADOS (ADMIN) -->
-    <section id="tab-eventos-aprovados" class="d-none" data-role-admin-only hidden>
-      <h2 class="admin-section-title">Eventos aprovados</h2>
-      <p class="admin-section-subtitle">Consulte os eventos que já foram aprovados e publicados na plataforma.</p>
+      <div class="adm-ev-tabs" role="tablist">
+        <button type="button" class="adm-ev-tab active" data-status="PENDING">
+          Pendentes <span class="adm-ev-count" data-count="PENDING">0</span>
+        </button>
+        <button type="button" class="adm-ev-tab" data-status="APPROVED">
+          Aprovados <span class="adm-ev-count" data-count="APPROVED">0</span>
+        </button>
+        <button type="button" class="adm-ev-tab" data-status="ENDED">
+          Encerrados <span class="adm-ev-count" data-count="ENDED">0</span>
+        </button>
+        <button type="button" class="adm-ev-tab" data-status="REJECTED">
+          Rejeitados <span class="adm-ev-count" data-count="REJECTED">0</span>
+        </button>
+        <button type="button" class="adm-ev-tab" data-status="CANCELLED">
+          Cancelados <span class="adm-ev-count" data-count="CANCELLED">0</span>
+        </button>
+      </div>
 
-      <div id="approved-events-list" class="events-grid">
-        <p class="text-muted">Carregando eventos aprovados...</p>
+      <div id="pending-events-list" class="adm-ev-list">
+        <p class="text-muted small py-4 text-center">Carregando eventos...</p>
+      </div>
+
+      <div class="text-center mt-3">
+        <button type="button" id="adm-ev-archived-toggle" class="adm-ev-archived-toggle d-none"></button>
       </div>
     </section>
 
@@ -414,17 +441,14 @@
 
     <!-- INSCRIÇÕES (PARTICIPANTE) -->
     <section id="tab-inscricoes" class="d-none" data-role-participant-only hidden>
-      <h2 class="admin-section-title">Minhas inscrições</h2>
-      <p class="admin-section-subtitle">Consulte suas atividades confirmadas e abra seu QR Code para credenciamento.</p>
-      <div id="registrations-list" class="events-grid"></div>
+      <p class="admin-section-subtitle">Na entrada do evento, abra o QR Code e mostre para o organizador. Cada código vale uma única vez.</p>
+      <div id="registrations-list" class="reg-list"></div>
     </section>
 
     <!-- CERTIFICADOS (PARTICIPANTE) -->
     <section id="tab-certificados" class="d-none" data-role-participant-only hidden>
-      <h2 class="admin-section-title">Meus certificados</h2>
-      <p class="admin-section-subtitle">Certificados liberados após validação de presença nas atividades.</p>
-      <div id="certificates-list"></div>
-      <div id="certificate-viewer" class="d-none mt-3"></div>
+      <p class="admin-section-subtitle">Seu certificado é liberado quando a atividade termina e sua presença foi confirmada pelo QR Code.</p>
+      <div id="certificates-list" class="cert-list"></div>
     </section>
 
     <!-- PERFIL -->
@@ -465,7 +489,71 @@
     </section>
   </main>
 
-  <script src="js/api.js?v=7"></script>
-  <script src="js/events.js?v=7"></script>
+  <div id="adm-modal" class="adm-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="adm-modal-title">
+    <div class="adm-modal">
+      <div id="adm-modal-icon" class="adm-modal-icon">✓</div>
+      <h3 id="adm-modal-title" class="adm-modal-title">Confirmar</h3>
+      <p id="adm-modal-text" class="adm-modal-text"></p>
+      <div id="adm-modal-event" class="adm-modal-event"></div>
+
+      <label id="adm-modal-reason-wrap" class="form-label-clean d-none">
+        <span id="adm-modal-reason-label">Motivo</span>
+        <textarea id="adm-modal-reason" class="form-control-clean" rows="3" maxlength="500"></textarea>
+        <span id="adm-modal-reason-error" class="adm-modal-error d-none">Escreva o motivo para continuar.</span>
+      </label>
+
+      <div class="adm-modal-actions">
+        <button type="button" id="adm-modal-cancel" class="btn-secondary-clean">Voltar</button>
+        <button type="button" id="adm-modal-confirm" class="btn-primary-clean">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="qr-modal" class="adm-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="adm-modal qr-modal">
+      <button type="button" id="qr-modal-close" class="qr-modal-x" aria-label="Fechar">✕</button>
+
+      <div id="qr-modal-pending">
+        <span class="qr-modal-kicker">Seu ingresso</span>
+        <h3 id="qr-modal-title" class="adm-modal-title">—</h3>
+        <p id="qr-modal-info" class="adm-modal-text mb-3">—</p>
+
+        <div class="qr-ticket">
+          <div id="qr-modal-code" class="qr-ticket-code"></div>
+          <div id="qr-modal-status" class="small text-muted mt-2">Carregando QR Code...</div>
+        </div>
+
+        <div class="qr-ticket-label">
+          <span>Código</span>
+          <strong id="qr-modal-label">—</strong>
+        </div>
+
+        <p class="qr-modal-hint">
+          <span class="qr-pulse"></span>
+          Aguardando o organizador ler o código...
+        </p>
+      </div>
+
+      <div id="qr-modal-done" class="qr-modal-done d-none">
+        <div class="qr-done-icon">✓</div>
+        <h3 class="adm-modal-title">Presença confirmada!</h3>
+        <p class="adm-modal-text mb-0">Tudo certo. Aproveite o evento! Seu certificado será liberado depois que a atividade terminar.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="certificate-viewer" class="cert-overlay d-none" role="dialog" aria-modal="true" aria-label="Certificado">
+    <div class="cert-toolbar">
+      <button type="button" id="cert-close" class="btn-secondary-clean btn-sm-clean">← Voltar</button>
+      <span class="cert-toolbar-hint">Dica: na janela de impressão, escolha "Salvar como PDF".</span>
+      <button type="button" id="cert-print" class="btn-primary-clean btn-sm-clean">🖨 Imprimir / Salvar PDF</button>
+    </div>
+    <div class="cert-stage" id="cert-stage">
+      <div id="cert-sheet" class="cert-sheet"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js?v=11"></script>
+  <script src="js/events.js?v=11"></script>
 </body>
 </html>

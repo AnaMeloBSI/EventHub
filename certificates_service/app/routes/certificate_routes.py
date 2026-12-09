@@ -1,6 +1,8 @@
 import io
+import math
 import jwt
 import requests
+from datetime import datetime, timezone
 from functools import wraps
 from flask import Blueprint, request, jsonify, current_app, send_file
 from fpdf import FPDF
@@ -82,6 +84,17 @@ def generate_certificate_pdf(cert: Certificate) -> io.BytesIO:
     buffer.seek(0)
     return buffer
 
+def _parse_dt(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
 @cert_bp.route("/health", methods=["GET"])
 def health():
     return jsonify({"status": "UP", "service": "certificates-service"}), 200
@@ -105,7 +118,7 @@ def issue_certificate():
         required: true
         schema:
           type: object
-          required: [event_id, participant_name, event_title]
+          required: [event_id, participant_name]
           properties:
             event_id: {type: string, example: "evt-001"}
             participant_name: {type: string, example: "Maisa Pinheiro"}
@@ -118,6 +131,8 @@ def issue_certificate():
         description: Certificado já emitido anteriormente
       403:
         description: Participante sem presença confirmada
+      409:
+        description: A atividade ainda não terminou
       502:
         description: Falha ao comunicar com o serviço de inscrições
     """
@@ -125,13 +140,11 @@ def issue_certificate():
     participant_id = request.current_user.get("sub")
     event_id = (data.get("event_id") or "").strip()
     participant_name = (data.get("participant_name") or "").strip()
-    event_title = (data.get("event_title") or "").strip()
-    workload_hours = int(data.get("workload_hours") or 4)
 
     if not participant_id:
         return error_response("INVALID_TOKEN_PAYLOAD", "Token subject (sub) missing.", 401)
-    if not event_id or not participant_name or not event_title:
-        return error_response("VALIDATION_ERROR", "Fields event_id, participant_name and event_title are required.", 400)
+    if not event_id or not participant_name:
+        return error_response("VALIDATION_ERROR", "Fields event_id and participant_name are required.", 400)
 
     existing = Certificate.query.filter_by(event_id=event_id, participant_id=participant_id).first()
     if existing:
@@ -154,8 +167,33 @@ def issue_certificate():
         return error_response("ATTENDANCE_CHECK_FAILED", "Registrations service rejected attendance check.", resp.status_code)
 
     att_data = resp.json()
-    if not att_data.get("attended", False):
+    if not (att_data.get("eligible") or att_data.get("attended")):
         return error_response("ATTENDANCE_NOT_CONFIRMED", "Participant attendance was not confirmed for this event.", 403)
+
+    event_url = f"{current_app.config['EVENTS_SERVICE_URL']}/internal/events/{event_id}"
+    try:
+        ev_resp = requests.get(
+            event_url,
+            headers={"X-Internal-Token": current_app.config["INTERNAL_SERVICE_TOKEN"]},
+            timeout=5
+        )
+    except requests.RequestException:
+        return error_response("UPSTREAM_UNAVAILABLE", "Could not reach Events Service to load event data.", 502)
+
+    if ev_resp.status_code != 200:
+        return error_response("EVENT_NOT_FOUND", "Event was not found.", 404)
+
+    event_data = ev_resp.json()
+    start_dt = _parse_dt(event_data.get("start_at"))
+    end_dt = _parse_dt(event_data.get("end_at"))
+
+    if not end_dt or end_dt > datetime.now(timezone.utc):
+        return error_response("EVENT_NOT_FINISHED", "The certificate is available after the event ends.", 409)
+
+    event_title = (event_data.get("title") or "Evento").strip()
+    workload_hours = 1
+    if start_dt and end_dt > start_dt:
+        workload_hours = max(1, math.ceil((end_dt - start_dt).total_seconds() / 3600))
 
     cert = Certificate(
         event_id=event_id,

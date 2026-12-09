@@ -1,8 +1,20 @@
 document.addEventListener("DOMContentLoaded", () => {
-  if (Storage.getToken()) {
+  function isTokenStillValid(jwt) {
+    try {
+      const part = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const payload = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, "=")));
+      return !payload.exp || payload.exp * 1000 > Date.now() + 5000;
+    } catch {
+      return false;
+    }
+  }
+
+  const savedToken = Storage.getToken();
+  if (savedToken && isTokenStillValid(savedToken) && Storage.getUser()) {
     window.location.href = "app.html";
     return;
   }
+  Storage.clear();
 
   const viewLogin = document.getElementById("view-login");
   const viewCadastro = document.getElementById("view-cadastro");
@@ -10,24 +22,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function showFeedback(message, type = "danger") {
     feedbackBox.textContent = message;
-    feedbackBox.className = `alert alert-${type} py-2 px-3 small`;
-    feedbackBox.classList.remove("d-none");
+    feedbackBox.className = `feedback feedback-${type}`;
   }
 
   function clearFeedback() {
-    feedbackBox.classList.add("d-none");
+    feedbackBox.className = "feedback hidden";
+    feedbackBox.textContent = "";
   }
 
   document.getElementById("btn-ir-cadastro").addEventListener("click", () => {
     clearFeedback();
-    viewLogin.classList.add("d-none");
-    viewCadastro.classList.remove("d-none");
+    viewLogin.classList.add("hidden");
+    viewCadastro.classList.remove("hidden");
   });
 
   document.getElementById("btn-voltar-login").addEventListener("click", () => {
     clearFeedback();
-    viewCadastro.classList.add("d-none");
-    viewLogin.classList.remove("d-none");
+    viewCadastro.classList.add("hidden");
+    viewLogin.classList.remove("hidden");
   });
 
   function normalizeIdentifier(rawValue) {

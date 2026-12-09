@@ -78,3 +78,62 @@ def send_registration_notification(user_id, event_data, registration_data):
         return "FAILED"
     except requests.RequestException:
         return "FAILED"
+
+
+def _user_headers(authorization):
+    return {
+        "Content-Type": "application/json",
+        "Authorization": authorization,
+    }
+
+
+def cancel_event(event_id, reason, authorization):
+    url = f"{current_app.config['EVENTS_SERVICE_URL']}/events/{event_id}/cancel"
+    try:
+        resp = requests.patch(
+            url,
+            json={"reason": reason},
+            headers=_user_headers(authorization),
+            timeout=5,
+        )
+    except requests.RequestException:
+        raise OrchestrationError(503, "EVENTS_SERVICE_UNAVAILABLE", "MS Events is currently unavailable.")
+
+    if resp.status_code in (400, 401, 403, 404, 409):
+        err_body = resp.json().get("error", {})
+        raise OrchestrationError(
+            resp.status_code,
+            err_body.get("code", "CANCEL_ERROR"),
+            err_body.get("message", "Could not cancel the event."),
+            err_body.get("details", {}),
+        )
+    if resp.status_code != 200:
+        raise OrchestrationError(502, "EVENTS_SERVICE_ERROR", "Unexpected response from MS Events.")
+    return resp.json()
+
+
+def list_confirmed_registrations(event_id, authorization):
+    url = f"{current_app.config['REGISTRATIONS_SERVICE_URL']}/events/{event_id}/registrations"
+    try:
+        resp = requests.get(url, headers=_user_headers(authorization), timeout=10)
+    except requests.RequestException:
+        return None
+    if resp.status_code != 200:
+        return None
+    return [r for r in resp.json() if r.get("status") == "CONFIRMED"]
+
+
+def send_event_cancelled_notification(user_id, event_data, reason):
+    url = f"{current_app.config['NOTIFICATION_SERVICE_URL']}/internal/notifications"
+    payload = {
+        "user_id": user_id,
+        "type": "EVENT_CANCELLED",
+        "title": f"Evento cancelado: {event_data.get('title')}",
+        "message": f"O evento '{event_data.get('title')}' foi cancelado. Motivo: {reason}",
+        "metadata": {"event_id": event_data.get("event_id")},
+    }
+    try:
+        resp = requests.post(url, json=payload, headers=_internal_headers(), timeout=5)
+        return resp.status_code in (200, 201)
+    except requests.RequestException:
+        return False

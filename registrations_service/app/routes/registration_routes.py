@@ -91,7 +91,7 @@ def get_event_registrations(event_id):
         g.current_user
     )
 
-    return jsonify([r.to_dict() for r in regs]), 200
+    return jsonify(regs), 200
 
 
 @registration_bp.patch("/registrations/<string:registration_id>/attendance")

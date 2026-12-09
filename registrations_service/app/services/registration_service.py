@@ -183,6 +183,13 @@ def cancel_registration(registration_id, current_user):
             "Registration is already cancelled."
         )
 
+    if reg.attendance_status == "PRESENT":
+        raise BusinessError(
+            409,
+            "ATTENDANCE_ALREADY_CONFIRMED",
+            "Registration cannot be cancelled after attendance is confirmed."
+        )
+
     reg.status = "CANCELLED"
     reg.cancelled_at = utc_now_iso()
 
