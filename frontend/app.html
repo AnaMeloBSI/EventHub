@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=11" />
+  <link rel="stylesheet" href="css/style.css?v=12" />
 </head>
 <body>
   <div id="nav-backdrop" class="nav-backdrop"></div>
@@ -29,8 +29,13 @@
       <span id="nav-pending-badge" class="nav-count d-none">0</span>
     </button>
 
-    <button type="button" class="nav-tab-btn" data-target="tab-cadastrar-organizador" data-role-admin-only hidden>
-      <span class="nav-icon">＋</span><span>Organizadores</span>
+    <button type="button" class="nav-tab-btn" data-target="tab-usuarios" data-role-admin-only hidden>
+      <span class="nav-icon">☺</span><span>Usuários</span>
+      <span id="nav-requests-badge" class="nav-count d-none">0</span>
+    </button>
+
+    <button type="button" class="nav-tab-btn" data-target="tab-relatorios" data-role-admin-only hidden>
+      <span class="nav-icon">▥</span><span>Relatórios</span>
     </button>
 
     <button type="button" class="nav-tab-btn" data-target="tab-organizador" data-role-organizer-only hidden>
@@ -41,7 +46,7 @@
       <span class="nav-icon">☑</span><span>Inscrições</span>
     </button>
 
-    <button type="button" class="nav-tab-btn" data-target="tab-certificados" data-role-participant-only hidden>
+    <button type="button" class="nav-tab-btn" data-target="tab-certificados" data-role-cert-holder hidden>
       <span class="nav-icon">♧</span><span>Certificados</span>
     </button>
 
@@ -80,6 +85,8 @@
     <div id="app-feedback" class="alert py-2 px-3 small d-none" role="alert"></div>
 
     <!-- VISÃO GERAL / ADMINISTRADOR E VITRINE -->
+    <button type="button" id="btn-voltar-geral" class="btn-back-clean d-none">← Voltar</button>
+
     <section id="tab-eventos">
       <div id="admin-dashboard" hidden>
         <div class="admin-welcome">
@@ -232,8 +239,11 @@
     <!-- CRIAR EVENTO -->
     <section id="tab-criar-evento" class="d-none" data-role-organizer-only hidden>
       <button type="button" id="btn-voltar-eventos" class="btn-back-clean">← Voltar para eventos</button>
-      <h2 class="admin-section-title">Criar novo evento</h2>
-      <p class="admin-section-subtitle">Preencha as informações abaixo para enviar o evento para aprovação.</p>
+      <h2 id="evento-form-titulo" class="admin-section-title">Criar novo evento</h2>
+      <p id="evento-form-subtitulo" class="admin-section-subtitle">Preencha as informações abaixo para enviar o evento para aprovação.</p>
+      <div id="evento-edit-aviso" class="edit-notice d-none">
+        Este evento já foi analisado pelo administrador. Ao salvar as alterações, ele <strong>volta para aprovação</strong> e sai da vitrine até ser aprovado de novo.
+      </div>
 
       <div class="admin-panel" style="max-width: 680px;">
         <form id="form-criar-evento" class="d-flex flex-column gap-3">
@@ -307,8 +317,25 @@
             </div>
           </div>
 
+          <div class="speaker-box">
+            <div class="speaker-box-title">🎤 Palestrante ou ministrante <span class="text-muted fw-normal">(opcional)</span></div>
+            <p class="small text-muted mb-2">Quem vai apresentar a atividade. Depois que o evento terminar, o administrador emite o certificado de palestrante para essa pessoa.</p>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label-clean">Nome
+                  <input id="evento-palestrante-nome" maxlength="120" class="form-control-clean" placeholder="Ex.: Profa. Ana Souza" />
+                </label>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label-clean">E-mail
+                  <input type="email" id="evento-palestrante-email" maxlength="120" class="form-control-clean" placeholder="Ex.: ana.souza@ifnmg.edu.br" />
+                </label>
+              </div>
+            </div>
+          </div>
+
           <div class="d-flex gap-2 mt-2">
-            <button type="submit" class="btn-primary-clean flex-fill">Criar evento</button>
+            <button type="submit" id="btn-salvar-evento" class="btn-primary-clean flex-fill">Criar evento</button>
             <button type="button" id="btn-cancelar-evento" class="btn-secondary-clean flex-fill">Cancelar</button>
           </div>
 
@@ -381,84 +408,123 @@
 
     <!-- PAINEL DO ORGANIZADOR + VALIDAÇÃO DE QR CODE -->
     <section id="tab-organizador" class="d-none" data-role-organizer-only hidden>
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <div>
-          <h2 class="admin-section-title">Painel do organizador</h2>
-          <p class="admin-section-subtitle mb-0">Valide a entrada dos participantes via QR Code e acompanhe seus eventos.</p>
-        </div>
+      <div class="adm-ev-header">
+        <p class="admin-section-subtitle mb-0">Cadastre suas atividades, acompanhe a aprovação e faça o check-in dos participantes pelo QR Code.</p>
+        <button type="button" id="btn-novo-evento-org" class="btn-primary-clean btn-sm-clean">+ Novo Evento</button>
+      </div>
 
-        <div class="d-flex gap-2 flex-wrap">
-          <button type="button" id="btn-novo-evento-org" class="btn-primary-clean btn-sm-clean">+ Novo Evento</button>
-          <button type="button" id="btn-atualizar-meus-eventos" class="btn-outline-clean btn-sm-clean">Atualizar lista</button>
+      <div id="org-events-view">
+        <div id="organizer-events-list" class="adm-ev-list">
+          <p class="text-muted small py-4 text-center">Carregando seus eventos...</p>
         </div>
       </div>
 
-      <!-- LEITOR DE QR CODE PARA CREDENCIAMENTO -->
-      <div class="scanner-card">
-        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+      <div id="org-checkin-view" class="d-none">
+        <button type="button" id="btn-sair-checkin" class="btn-back-clean">← Voltar para meus eventos</button>
+
+        <div class="checkin-head">
           <div>
-            <h3 class="h6 fw-bold mb-1">Validar Presença por QR Code</h3>
-            <p class="small text-muted mb-0">Aponte a câmera para o QR Code do participante para consultar a inscrição e registrar presença.</p>
+            <span class="qr-modal-kicker">Check-in</span>
+            <h2 id="checkin-event-title" class="checkin-title">—</h2>
+            <div id="checkin-event-meta" class="small text-muted">—</div>
           </div>
-
-          <div class="d-flex gap-2">
-            <button type="button" id="btn-iniciar-scanner" class="btn-primary-clean btn-sm-clean">Abrir câmera</button>
-            <button type="button" id="btn-parar-scanner" class="btn-secondary-clean btn-sm-clean d-none">Parar câmera</button>
+          <div class="checkin-counter">
+            <span id="checkin-present" class="checkin-count">0</span>
+            <span class="checkin-of">de <strong id="checkin-total">0</strong> presentes</span>
+            <div class="checkin-bar"><span id="checkin-bar-fill"></span></div>
           </div>
         </div>
 
-        <div id="qr-scanner-wrapper" class="d-none mb-3">
-          <div id="qr-reader" class="qr-reader-viewport"></div>
-          <p class="small text-muted text-center mt-2 mb-0">Posicione o QR Code dentro da área tracejada.</p>
-        </div>
-
-        <form id="form-validar-qr-manual" class="d-flex gap-2 flex-wrap" style="max-width: 520px;">
-          <input type="text" id="input-qr-uuid" class="form-control-clean flex-fill" placeholder="Ou digite o código de 8 letras (embaixo do QR) ou cole o link..." autocomplete="off" />
-          <button type="submit" class="btn-outline-clean btn-sm-clean">Consultar código</button>
-        </form>
-
-        <div id="qr-scan-feedback" class="alert py-2 px-3 small d-none mt-3 mb-0" role="alert"></div>
-
-        <div id="qr-scan-result" class="scan-result-card d-none mt-3">
-          <div class="d-flex align-items-center gap-3 mb-3">
-            <div id="scan-participant-avatar" class="avatar-circle">P</div>
-
-            <div class="flex-fill">
-              <div class="fw-bold text-dark fs-6" id="scan-participant-name">—</div>
-              <div class="small text-muted" id="scan-participant-email">—</div>
+        <div class="scanner-card">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div>
+              <h3 class="h6 fw-bold mb-1">Ler QR Code do participante</h3>
+              <p class="small text-muted mb-0">Só são aceitos QR Codes de inscrições <strong>deste evento</strong>. Cada código vale uma única vez.</p>
             </div>
 
-            <span id="scan-registration-badge" class="badge-soft-blue">Confirmada</span>
+            <div class="d-flex gap-2">
+              <button type="button" id="btn-iniciar-scanner" class="btn-primary-clean btn-sm-clean">Abrir câmera</button>
+              <button type="button" id="btn-parar-scanner" class="btn-secondary-clean btn-sm-clean d-none">Parar câmera</button>
+            </div>
           </div>
 
-          <div class="small text-dark mb-3 p-3 bg-white rounded-3 border">
-            <div class="mb-1"><strong>Evento:</strong> <span id="scan-event-name">—</span></div>
-            <div class="mb-1"><strong>Situação da inscrição:</strong> <span id="scan-registration-status">—</span></div>
-            <div><strong>Situação da presença:</strong> <span id="scan-attendance-status">—</span></div>
+          <div id="qr-scanner-wrapper" class="d-none mb-3">
+            <div id="qr-reader" class="qr-reader-viewport"></div>
+            <p class="small text-muted text-center mt-2 mb-0">Posicione o QR Code dentro da área tracejada.</p>
           </div>
 
-          <div class="d-flex gap-2 flex-wrap">
-            <button type="button" id="btn-confirmar-presenca-qr" class="btn-success-clean">Confirmar presença</button>
-            <button type="button" id="btn-limpar-leitura-qr" class="btn-secondary-clean">Nova leitura</button>
+          <form id="form-validar-qr-manual" class="d-flex gap-2 flex-wrap" style="max-width: 560px;">
+            <input type="text" id="input-qr-uuid" class="form-control-clean flex-fill" placeholder="Ou digite o código de 8 letras (embaixo do QR) ou cole o link..." autocomplete="off" />
+            <button type="submit" class="btn-outline-clean btn-sm-clean">Consultar código</button>
+          </form>
+
+          <div id="qr-scan-feedback" class="alert py-2 px-3 small d-none mt-3 mb-0" role="alert"></div>
+
+          <div id="qr-scan-result" class="scan-result-card d-none mt-3">
+            <div class="scan-person">
+              <div id="scan-participant-photo" class="scan-photo">
+                <span id="scan-participant-avatar">P</span>
+              </div>
+              <div class="flex-fill">
+                <div class="fw-bold text-dark fs-5" id="scan-participant-name">—</div>
+                <div class="small text-muted" id="scan-participant-email">—</div>
+                <div class="small mt-1"><strong>Evento:</strong> <span id="scan-event-name">—</span></div>
+                <div class="small"><strong>Inscrição:</strong> <span id="scan-registration-status">—</span> • <strong>Presença:</strong> <span id="scan-attendance-status">—</span></div>
+                <span id="scan-registration-badge" class="badge-soft-blue mt-2 d-inline-block">Confirmada</span>
+              </div>
+            </div>
+            <p id="scan-photo-hint" class="small text-muted mt-3 mb-0">Confira se a pessoa na sua frente é a mesma da foto antes de confirmar.</p>
+
+            <div class="d-flex gap-2 flex-wrap mt-3">
+              <button type="button" id="btn-confirmar-presenca-qr" class="btn-success-clean">✓ Confirmar presença</button>
+              <button type="button" id="btn-limpar-leitura-qr" class="btn-secondary-clean">Recusar / nova leitura</button>
+            </div>
           </div>
+        </div>
+
+        <div class="admin-panel mt-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h6 fw-bold mb-0">Inscritos neste evento</h3>
+            <button type="button" id="btn-atualizar-inscritos" class="btn-outline-clean btn-sm-clean">Atualizar</button>
+          </div>
+          <div id="organizer-participants-list" class="adm-ev-participants-list"></div>
         </div>
       </div>
 
-      <!-- LISTA DE EVENTOS DO ORGANIZADOR -->
-      <h3 class="h6 fw-bold mb-3">Meus eventos cadastrados</h3>
+      <div id="organizer-participants-panel" class="d-none"></div>
+    </section>
 
-      <div id="organizer-events-list" class="events-grid">
-        <p class="text-muted small py-4 text-center">Carregando seus eventos...</p>
+    <section id="tab-usuarios" class="d-none" data-role-admin-only hidden>
+      <div class="adm-ev-header">
+        <p class="admin-section-subtitle mb-0">Veja todas as contas, mude o tipo de acesso, desative contas e responda aos pedidos para ser organizador.</p>
+        <div class="d-flex gap-2 flex-wrap">
+          <input type="search" id="usr-search" class="form-control-clean" style="width: 240px;" placeholder="Buscar por nome ou e-mail..." />
+          <button type="button" id="btn-novo-organizador" class="btn-primary-clean btn-sm-clean">+ Cadastrar organizador</button>
+        </div>
       </div>
 
-      <!-- PARTICIPANTES DO EVENTO SELECIONADO -->
-      <div id="organizer-participants-panel" class="admin-panel d-none mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h3 id="organizer-participants-title" class="h6 fw-bold mb-0">Participantes inscritos</h3>
-          <button type="button" id="btn-fechar-participantes" class="btn-secondary-clean btn-sm-clean">Fechar lista</button>
-        </div>
+      <div class="adm-ev-tabs" role="tablist">
+        <button type="button" class="adm-ev-tab usr-tab active" data-usr-filter="ALL">Todos <span class="adm-ev-count" data-usr-count="ALL">0</span></button>
+        <button type="button" class="adm-ev-tab usr-tab" data-usr-filter="REQUESTS">Pedidos <span class="adm-ev-count" data-usr-count="REQUESTS">0</span></button>
+        <button type="button" class="adm-ev-tab usr-tab" data-usr-filter="PARTICIPANT">Participantes <span class="adm-ev-count" data-usr-count="PARTICIPANT">0</span></button>
+        <button type="button" class="adm-ev-tab usr-tab" data-usr-filter="ORGANIZER">Organizadores <span class="adm-ev-count" data-usr-count="ORGANIZER">0</span></button>
+        <button type="button" class="adm-ev-tab usr-tab" data-usr-filter="ADMIN">Administradores <span class="adm-ev-count" data-usr-count="ADMIN">0</span></button>
+      </div>
 
-        <div id="organizer-participants-list" class="events-grid"></div>
+      <div id="users-list" class="adm-ev-list">
+        <p class="text-muted small py-4 text-center">Carregando usuários...</p>
+      </div>
+    </section>
+
+    <section id="tab-relatorios" class="d-none" data-role-admin-only hidden>
+      <div class="adm-ev-header">
+        <p class="admin-section-subtitle mb-0">Visão geral dos eventos, inscrições e presenças de todo o EventHub.</p>
+        <select id="rep-campus" class="form-control-clean" style="width: 240px;">
+          <option value="">Todos os campi</option>
+        </select>
+      </div>
+      <div id="reports-body">
+        <p class="text-muted small py-4 text-center">Carregando relatórios...</p>
       </div>
     </section>
 
@@ -469,7 +535,7 @@
     </section>
 
     <!-- CERTIFICADOS (PARTICIPANTE) -->
-    <section id="tab-certificados" class="d-none" data-role-participant-only hidden>
+    <section id="tab-certificados" class="d-none" data-role-cert-holder hidden>
       <p class="admin-section-subtitle">Seu certificado é liberado quando a atividade termina e sua presença foi confirmada pelo QR Code.</p>
       <div id="certificates-list" class="cert-list"></div>
     </section>
@@ -489,6 +555,23 @@
         </div>
 
         <div class="mb-3">Tipo de acesso: <span id="perfil-role" class="badge-soft-blue"></span></div>
+
+        <div class="profile-photo-box">
+          <div id="perfil-foto" class="profile-photo"><span id="perfil-foto-letra">?</span></div>
+          <div>
+            <div class="fw-semibold mb-1">Foto do perfil</div>
+            <p class="small text-muted mb-2">Aparece para o organizador quando ele lê o seu QR Code na entrada, para conferir que é você.</p>
+            <div class="d-flex gap-2 flex-wrap">
+              <label class="btn-outline-clean btn-sm-clean mb-0" style="cursor:pointer">
+                Escolher foto
+                <input type="file" id="perfil-foto-input" accept="image/*" hidden />
+              </label>
+              <button type="button" id="btn-remover-foto" class="btn-secondary-clean btn-sm-clean d-none">Remover foto</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="organizer-request-box" class="organizer-request-box d-none" data-role-participant-only hidden></div>
 
         <div class="d-flex gap-3 flex-wrap" data-role-participant-only hidden>
           <div class="stat-card flex-fill">
@@ -576,7 +659,7 @@
     </div>
   </div>
 
-  <script src="js/api.js?v=11"></script>
-  <script src="js/events.js?v=11"></script>
+  <script src="js/api.js?v=12"></script>
+  <script src="js/events.js?v=12"></script>
 </body>
 </html>

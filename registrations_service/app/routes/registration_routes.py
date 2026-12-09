@@ -69,6 +69,12 @@ def get_registration_counts():
     return jsonify(counts), 200
 
 
+@registration_bp.get("/registrations/stats")
+@require_role("ADMIN")
+def get_registration_stats():
+    return jsonify(registration_service.registration_stats()), 200
+
+
 @registration_bp.get("/registrations/lookup")
 @require_role("ORGANIZER", "ADMIN")
 def lookup_registration():
@@ -136,7 +142,8 @@ def validate_qr_code(registration_id):
     else:
         result = registration_service.get_registration_for_qr(
             registration_id,
-            g.current_user
+            g.current_user,
+            request.args.get("event_id")
         )
 
     return jsonify(result), 200
@@ -145,9 +152,11 @@ def validate_qr_code(registration_id):
 @registration_bp.post("/registrations/<string:registration_id>/qr/confirm")
 @require_role("ORGANIZER", "ADMIN")
 def confirm_qr_code_attendance(registration_id):
+    data = request.get_json(silent=True) or {}
     reg = registration_service.confirm_qr_attendance(
         registration_id,
-        g.current_user
+        g.current_user,
+        data.get("event_id")
     )
 
     return jsonify({

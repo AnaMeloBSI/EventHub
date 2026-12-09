@@ -271,7 +271,16 @@ def mark_attendance(registration_id, attendance_status, current_user):
     return reg
 
 
-def get_registration_for_qr(registration_id, current_user):
+def _ensure_expected_event(reg, expected_event_id):
+    if expected_event_id and reg.event_id != expected_event_id:
+        raise BusinessError(
+            409,
+            "WRONG_EVENT",
+            "This QR Code belongs to a registration for another event."
+        )
+
+
+def get_registration_for_qr(registration_id, current_user, expected_event_id=None):
     reg = db.session.get(Registration, registration_id)
 
     if not reg:
@@ -289,6 +298,7 @@ def get_registration_for_qr(registration_id, current_user):
         )
 
     _verify_event_ownership(reg.event_id, current_user)
+    _ensure_expected_event(reg, expected_event_id)
 
     if reg.attendance_status == "PRESENT":
         raise BusinessError(
@@ -308,7 +318,8 @@ def get_registration_for_qr(registration_id, current_user):
         "participant": {
             "user_id": participant.get("user_id"),
             "name": participant.get("name"),
-            "email": participant.get("email")
+            "email": participant.get("email"),
+            "photo": participant.get("photo")
         },
         "event": {
             "event_id": reg.event_id,
@@ -353,7 +364,7 @@ def get_participant_qr(registration_id, current_user):
     }
 
 
-def confirm_qr_attendance(registration_id, current_user):
+def confirm_qr_attendance(registration_id, current_user, expected_event_id=None):
     reg = db.session.get(Registration, registration_id)
 
     if not reg:
@@ -371,6 +382,7 @@ def confirm_qr_attendance(registration_id, current_user):
         )
 
     _verify_event_ownership(reg.event_id, current_user)
+    _ensure_expected_event(reg, expected_event_id)
 
     if reg.attendance_status == "PRESENT":
         raise BusinessError(
@@ -468,3 +480,40 @@ def count_confirmed_registrations(event_ids):
     for event_id, total in rows:
         counts[event_id] = total
     return counts
+
+
+def registration_stats():
+    rows = db.session.query(
+        Registration.event_id,
+        Registration.status,
+        Registration.attendance_status,
+        db.func.count(Registration.registration_id)
+    ).group_by(
+        Registration.event_id,
+        Registration.status,
+        Registration.attendance_status
+    ).all()
+
+    by_event = {}
+    totals = {"confirmed": 0, "cancelled": 0, "present": 0}
+
+    for event_id, status, attendance, total in rows:
+        item = by_event.setdefault(event_id, {"confirmed": 0, "cancelled": 0, "present": 0})
+        if status == "CONFIRMED":
+            item["confirmed"] += total
+            totals["confirmed"] += total
+            if attendance == "PRESENT":
+                item["present"] += total
+                totals["present"] += total
+        elif status == "CANCELLED":
+            item["cancelled"] += total
+            totals["cancelled"] += total
+
+    participants = db.session.query(
+        db.func.count(db.distinct(Registration.participant_id))
+    ).filter(Registration.status == "CONFIRMED").scalar() or 0
+
+    return {
+        "totals": {**totals, "unique_participants": participants},
+        "by_event": by_event,
+    }

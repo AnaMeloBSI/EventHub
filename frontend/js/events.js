@@ -50,6 +50,12 @@ document.addEventListener("DOMContentLoaded", () => {
     el.hidden = !canCreateEvents;
     el.style.display = canCreateEvents ? "" : "none";
   });
+  document.querySelectorAll("[data-role-cert-holder]").forEach(el => {
+    const canHaveCertificates = isParticipant || isOrganizer;
+    el.hidden = !canHaveCertificates;
+    el.style.display = canHaveCertificates ? "" : "none";
+  });
+
   document.querySelectorAll("[data-role-participant-only]").forEach(el => {
     el.hidden = !isParticipant;
     el.style.display = isParticipant ? "" : "none";
@@ -88,6 +94,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lower.includes("capacity") || lower.includes("full")) return "As vagas para esta atividade esgotaram.";
     if (lower.includes("already ended")) return "Este evento já foi encerrado.";
     if (lower.includes("no registration with this code")) return "Nenhuma inscrição com este código nos seus eventos.";
+    if (lower.includes("belongs to a registration for another event")) return "Este QR Code é de uma inscrição de outro evento. Confira se você abriu o check-in do evento certo.";
+    if (lower.includes("cancelled event cannot be edited")) return "Um evento cancelado não pode ser editado.";
+    if (lower.includes("finished event cannot be edited")) return "Um evento que já terminou não pode ser editado.";
+    if (lower.includes("has no speaker")) return "Este evento não tem palestrante informado.";
+    if (lower.includes("speaker certificate was already issued")) return "O certificado do palestrante já foi emitido.";
+    if (lower.includes("speaker_email must be")) return "Informe um e-mail válido para o palestrante.";
+    if (lower.includes("photo is too large")) return "A foto é grande demais. Escolha outra imagem.";
+    if (lower.includes("photo must be")) return "Escolha uma imagem JPEG, PNG ou WEBP.";
+    if (lower.includes("already a pending organizer request")) return "Você já tem um pedido aguardando o administrador.";
+    if (lower.includes("cannot change their own account")) return "Você não pode alterar a sua própria conta por aqui.";
+    if (lower.includes("no pending organizer request")) return "Este usuário não tem pedido pendente.";
     if (lower.includes("more than one registration matches")) return "Mais de uma inscrição tem esse código. Use o código completo do QR Code.";
     if (lower.includes("at least 8 characters")) return "O código precisa ter pelo menos 8 caracteres.";
     if (lower.includes("after attendance is confirmed")) return "Sua presença já foi confirmada, então a inscrição não pode mais ser cancelada.";
@@ -351,6 +368,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (headerEl) headerEl.textContent = `Olá, ${firstName}`;
     if (nomeEl) nomeEl.textContent = currentName;
     if (emailEl) emailEl.textContent = user.email || "—";
+    const avatarEl = document.getElementById("perfil-avatar");
+    if (avatarEl) avatarEl.textContent = (currentName.trim()[0] || "?").toUpperCase();
 
     // Exibir role do usuário
     if (roleEl) {
@@ -430,17 +449,52 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Botões de navegação de eventos
-  document.getElementById("btn-criar-evento")?.addEventListener("click", () => {
-    if (canCreateEvents) switchTab("tab-criar-evento");
-  });
+  document.getElementById("btn-criar-evento")?.addEventListener("click", () => openEventForm());
 
-  document.getElementById("btn-voltar-eventos")?.addEventListener("click", () => {
-    switchTab("tab-eventos");
-  });
+  let editingEvent = null;
 
-  document.getElementById("btn-cancelar-evento")?.addEventListener("click", () => {
-    switchTab("tab-eventos");
-  });
+  function toLocalInput(isoStr) {
+    const d = new Date(isoStr);
+    if (!isoStr || isNaN(d.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function openEventForm(ev = null) {
+    if (!canCreateEvents) return;
+    editingEvent = ev;
+    const form = document.getElementById("form-criar-evento");
+    form?.reset();
+    document.getElementById("evento-feedback")?.classList.add("d-none");
+
+    const status = String(ev?.status || "").toUpperCase();
+    document.getElementById("evento-form-titulo").textContent = ev ? "Editar evento" : "Criar novo evento";
+    document.getElementById("evento-form-subtitulo").textContent = ev
+      ? "Altere o que precisar e salve."
+      : "Preencha as informações abaixo para enviar o evento para aprovação.";
+    document.getElementById("btn-salvar-evento").textContent = ev ? "Salvar alterações" : "Criar evento";
+    document.getElementById("evento-edit-aviso")?.classList.toggle("d-none", !(ev && ["APPROVED", "REJECTED"].includes(status)));
+
+    if (ev) {
+      document.getElementById("evento-nome").value = ev.title || "";
+      document.getElementById("evento-descricao").value = ev.description || "";
+      document.getElementById("evento-tipo").value = ev.event_type || "";
+      document.getElementById("evento-capacidade").value = ev.capacity || "";
+      document.getElementById("evento-campus").value = ev.campus || "";
+      document.getElementById("evento-local").value = ev.location || "";
+      document.getElementById("evento-data-inicio").value = toLocalInput(ev.start_at);
+      document.getElementById("evento-data-termino").value = toLocalInput(ev.end_at);
+      document.getElementById("evento-palestrante-nome").value = ev.speaker_name || "";
+      document.getElementById("evento-palestrante-email").value = ev.speaker_email || "";
+    }
+
+    switchTab("tab-criar-evento");
+  }
+
+  document.getElementById("btn-novo-evento-org")?.addEventListener("click", () => openEventForm());
+
+  document.getElementById("btn-voltar-eventos")?.addEventListener("click", () => goBack());
+  document.getElementById("btn-cancelar-evento")?.addEventListener("click", () => goBack());
 
   // Integração com as rotas protegidas existentes do API Gateway.
   const field = (id) => document.getElementById(id).value;
@@ -519,6 +573,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const description = field("evento-descricao").trim();
       const location = field("evento-local").trim();
       const campus = field("evento-campus");
+      const speaker_name = field("evento-palestrante-nome").trim();
+      const speaker_email = field("evento-palestrante-email").trim();
       const event_type = field("evento-tipo");
       const capacity = Number(field("evento-capacidade"));
       const start = new Date(field("evento-data-inicio"));
@@ -540,25 +596,48 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error("A data de término deve ser posterior à data de início.");
       }
 
-      const created = await apiRequest("/events", {
+      if (speaker_email && !speaker_name) {
+        throw new Error("Informe também o nome do palestrante.");
+      }
+
+      const payload = {
+        title,
+        description,
+        location,
+        campus,
+        event_type,
+        capacity,
+        speaker_name: speaker_name || null,
+        speaker_email: speaker_email || null,
+        start_at: start.toISOString(),
+        end_at: end.toISOString()
+      };
+
+      if (editingEvent) {
+        const saved = await apiRequest(`/events/${encodeURIComponent(editingEvent.event_id)}`, {
+          method: "PUT",
+          body: JSON.stringify(payload)
+        });
+        const backToApproval = String(saved.status || "").toUpperCase() === "PENDING" &&
+          String(editingEvent.status || "").toUpperCase() !== "PENDING";
+        editingEvent = null;
+        showFeedback(backToApproval
+          ? "Alterações salvas. O evento voltou para a aprovação do administrador."
+          : "Alterações salvas.");
+        await openTab("tab-organizador");
+        return;
+      }
+
+      await apiRequest("/events", {
         method: "POST",
-        body: JSON.stringify({
-          title,
-          description,
-          location,
-          campus,
-          event_type,
-          capacity,
-          start_at: start.toISOString(),
-          end_at: end.toISOString()
-        })
+        body: JSON.stringify(payload)
       });
 
       form.reset();
 
       formFeedback(
         "evento-feedback",
-        `Evento criado com sucesso! ID: ${created.event_id}. Aguardando aprovação do administrador (PENDING).`,
+        "Evento criado! Ele aparece em Meus eventos como \"Aguardando aprovação\" até o administrador aprovar.",
         "success"
       );
 
@@ -582,6 +661,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "tab-detalhe",
     "tab-criar-evento",
     "tab-cadastrar-organizador",
+    "tab-usuarios",
+    "tab-relatorios",
     "tab-inscricoes",
     "tab-certificados",
     "tab-perfil"
@@ -604,7 +685,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Restringe as telas conforme a função de cada perfil.
   function canAccessTab(targetId) {
-    if (["tab-aprovacoes", "tab-cadastrar-organizador"].includes(targetId)) return isAdmin;
+    if (["tab-aprovacoes", "tab-cadastrar-organizador", "tab-usuarios", "tab-relatorios"].includes(targetId)) return isAdmin;
+    if (targetId === "tab-certificados") return isParticipant || isOrganizer;
     if (["tab-organizador", "tab-criar-evento"].includes(targetId)) return isOrganizer;
     if (["tab-inscricoes", "tab-certificados"].includes(targetId)) return isParticipant;
     if (targetId === "tab-programacao" || targetId === "tab-detalhe") return true;
@@ -634,7 +716,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const tabTitles = {
     "tab-eventos": "Visão geral",
     "tab-aprovacoes": "Gerenciar eventos",
-    "tab-cadastrar-organizador": "Organizadores",
+    "tab-cadastrar-organizador": "Cadastrar organizador",
+    "tab-usuarios": "Usuários",
+    "tab-relatorios": "Relatórios",
     "tab-organizador": "Meus eventos",
     "tab-criar-evento": "Novo evento",
     "tab-programacao": "Programação",
@@ -644,11 +728,43 @@ document.addEventListener("DOMContentLoaded", () => {
     "tab-perfil": "Meu perfil"
   };
 
+  let checkinEvent = null;
+  const tabHistory = [];
+  let navigatingBack = false;
+  const TABS_WITH_OWN_BACK = ["tab-eventos", "tab-programacao", "tab-detalhe", "tab-criar-evento", "tab-cadastrar-organizador"];
+
+  function updateGenericBack(targetId) {
+    const btn = document.getElementById("btn-voltar-geral");
+    if (!btn) return;
+    const inCheckin = targetId === "tab-organizador" && Boolean(checkinEvent);
+    btn.classList.toggle("d-none", TABS_WITH_OWN_BACK.includes(targetId) || inCheckin);
+  }
+
+  async function goBack() {
+    navigatingBack = true;
+    try {
+      let previous = tabHistory.pop();
+      while (previous && !canAccessTab(previous)) previous = tabHistory.pop();
+      await openTab(previous || "tab-eventos");
+    } finally {
+      navigatingBack = false;
+    }
+  }
+
+  document.getElementById("btn-voltar-geral")?.addEventListener("click", () => goBack());
+
   function switchTab(targetId) {
     if (!canAccessTab(targetId)) {
       showFeedback("Esta área não está disponível para o seu perfil.", "danger");
       targetId = "tab-eventos";
     }
+
+    const fromTab = currentTabId();
+    if (!navigatingBack && fromTab && fromTab !== targetId) {
+      tabHistory.push(fromTab);
+      if (tabHistory.length > 20) tabHistory.shift();
+    }
+    updateGenericBack(targetId);
     sections.forEach((id) => {
       document.getElementById(id)?.classList.toggle("d-none", id !== targetId);
     });
@@ -689,6 +805,14 @@ document.addEventListener("DOMContentLoaded", () => {
       await loadAdminEvents();
     }
 
+    if (targetId === "tab-usuarios" && isAdmin) {
+      await loadUsers();
+    }
+
+    if (targetId === "tab-relatorios" && isAdmin) {
+      await loadReports();
+    }
+
     if (targetId === "tab-cadastrar-organizador" && isAdmin) {
       const box = document.getElementById("organizador-feedback");
       box?.classList.add("d-none");
@@ -703,13 +827,14 @@ document.addEventListener("DOMContentLoaded", () => {
       renderRegistrations();
     }
 
-    if (targetId === "tab-certificados" && isParticipant) {
+    if (targetId === "tab-certificados" && (isParticipant || isOrganizer)) {
       closeCertificate();
       await loadCertificates();
     }
 
     if (targetId === "tab-perfil") {
       updateProfileStats();
+      await loadProfileExtras();
     }
   }
 
@@ -1241,24 +1366,25 @@ document.addEventListener("DOMContentLoaded", () => {
   let viewingCertificate = null;
 
   const CERT_ACTIVITY_WORDS = {
-    LECTURE: ["palestra", "da", "realizada"],
-    WORKSHOP: ["minicurso", "do", "realizado"],
-    COURSE: ["curso", "do", "realizado"],
-    ACADEMIC_WEEK: ["apresentação", "da", "realizada"],
-    SEMINAR: ["seminário", "do", "realizado"],
-    OTHER: ["atividade", "da", "realizada"]
+    LECTURE: ["palestra", "da", "realizada", "a"],
+    WORKSHOP: ["minicurso", "do", "realizado", "o"],
+    COURSE: ["curso", "do", "realizado", "o"],
+    ACADEMIC_WEEK: ["apresentação", "da", "realizada", "a"],
+    SEMINAR: ["seminário", "do", "realizado", "o"],
+    OTHER: ["atividade", "da", "realizada", "a"]
   };
 
-  function certificatePhrase(eventType, title) {
-    const [word, article, done] = CERT_ACTIVITY_WORDS[String(eventType || "").toUpperCase()] || CERT_ACTIVITY_WORDS.OTHER;
+  function certificatePhrase(eventType, title, isSpeaker = false) {
+    const [word, article, done, objArticle] = CERT_ACTIVITY_WORDS[String(eventType || "").toUpperCase()] || CERT_ACTIVITY_WORDS.OTHER;
+    const lead = isSpeaker ? `ministrou ${objArticle}` : `participou ${article}`;
     const lower = String(title || "").toLowerCase();
     if (lower.startsWith(`${word}:`)) {
-      return { phrase: `${article} ${word}`, title: title.slice(word.length + 1).trim(), done };
+      return { phrase: `${lead} ${word}`, title: title.slice(word.length + 1).trim(), done };
     }
     if (lower.startsWith(`${word} `)) {
-      return { phrase: article, title, done };
+      return { phrase: lead, title, done };
     }
-    return { phrase: `${article} ${word}`, title, done };
+    return { phrase: `${lead} ${word}`, title, done };
   }
 
   function longDateBR(isoStr) {
@@ -1268,12 +1394,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function certificateData(cert) {
-    const ev = allActivities.find((e) => e.event_id === cert.event_id);
+    const ev = allActivities.find((e) => e.event_id === cert.event_id) ||
+      adminEvents.find((e) => e.event_id === cert.event_id);
+    const isSpeaker = String(cert.role || "").toUpperCase() === "SPEAKER";
     const { macroName, cleanTitle } = parseActivityMeta(ev || { title: cert.event_title });
-    const wording = certificatePhrase(ev?.event_type, cleanTitle || cert.event_title);
+    const wording = certificatePhrase(ev?.event_type, cleanTitle || cert.event_title, isSpeaker);
     return {
       cert,
       ev,
+      isSpeaker,
+      subtitle: isSpeaker ? "de palestrante" : "de participação",
       name: cert.participant_name || user.name || "Participante",
       title: cleanTitle || cert.event_title,
       sheetTitle: wording.title,
@@ -1311,13 +1441,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
             <div class="cert-title">Certificado</div>
             <div class="cert-ornament"><span></span>✦<span></span></div>
-            <div class="cert-subtitle">de participação</div>
+            <div class="cert-subtitle">${escapeHtml(info.subtitle)}</div>
 
             <p class="cert-lead">Certificamos que</p>
             <div class="cert-name">${escapeHtml(info.name)}</div>
 
             <p class="cert-text">
-              participou ${escapeHtml(info.phrase)}
+              ${escapeHtml(info.phrase)}
               <strong>“${escapeHtml(info.sheetTitle)}”</strong>${info.macroName ? `, integrante do evento <strong>${escapeHtml(info.macroName)}</strong>` : ""},
               ${escapeHtml(info.done)} em <strong>${escapeHtml(info.date)}</strong>${info.location ? ` (${escapeHtml(info.location)})` : ""},
               com carga horária total de <strong>${escapeHtml(hoursLabel)}</strong>.
@@ -1374,6 +1504,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openCertificate(certId, autoPrint = false) {
     const cert = myCertificates.find((c) => c.certificate_id === certId);
+    openCertificateObject(cert, autoPrint);
+  }
+
+  function openCertificateObject(cert, autoPrint = false) {
     if (!cert || !certificateViewerEl) return;
     viewingCertificate = cert;
     document.getElementById("cert-sheet").innerHTML = certificateSheetHtml(certificateData(cert));
@@ -1443,9 +1577,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-      await loadRegistrations();
+      if (isParticipant) await loadRegistrations();
       await fetchMyCertificates();
-      if (await issueMissingCertificates()) await fetchMyCertificates();
+      if (isParticipant && await issueMissingCertificates()) await fetchMyCertificates();
     } catch (err) {
       certificatesListEl.innerHTML = `
         <div class="adm-ev-empty">
@@ -1460,7 +1594,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const statEl = document.getElementById("perfil-stat-certificados");
     if (statEl) statEl.textContent = String(myCertificates.length);
 
-    const waiting = getActiveRegistrations()
+    const waiting = (isParticipant ? getActiveRegistrations() : [])
       .filter((r) => isPresent(r))
       .map((r) => allActivities.find((e) => e.event_id === r.event_id))
       .filter((ev) => ev && !isEventEnded(ev));
@@ -1485,6 +1619,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="cert-card-body">
             <div class="adm-ev-tags">
               <span class="badge-soft-green">✓ Disponível</span>
+              ${info.isSpeaker ? '<span class="badge-soft-amber">🎤 Palestrante</span>' : ""}
               <span class="badge-soft-blue">${escapeHtml(info.typeLabel)}</span>
               ${info.macroName ? `<span class="adm-ev-macro">${escapeHtml(info.macroName)}</span>` : ""}
             </div>
@@ -1521,7 +1656,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="adm-ev-empty">
           <div class="big">🎓</div>
           <p class="fw-semibold mb-1">Você ainda não tem certificados.</p>
-          <p class="text-muted small mb-0">Participe de uma atividade, mostre seu QR Code na entrada e, quando ela terminar, o certificado aparece aqui.</p>
+          <p class="text-muted small mb-0">${isParticipant
+            ? "Participe de uma atividade, mostre seu QR Code na entrada e, quando ela terminar, o certificado aparece aqui."
+            : "Quando você for palestrante de um evento e o administrador emitir o certificado, ele aparece aqui."}</p>
         </div>
       `;
       return;
@@ -1568,13 +1705,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isOrganizer || !organizerEventsListEl) return;
     if (!silent) {
       organizerEventsListEl.innerHTML = '<p class="text-muted small py-4 text-center">Carregando seus eventos...</p>';
-      organizerParticipantsPanelEl?.classList.add("d-none");
-    }
+      }
 
     try {
       const data = await apiRequest("/events/mine");
       const events = Array.isArray(data) ? data : (data.events || []);
-      const signature = JSON.stringify(events);
+      await loadSpotCounts(events.filter((ev) => String(ev.status || "").toUpperCase() === "APPROVED"));
+      const signature = JSON.stringify([events, events.map((ev) => spotsTaken[ev.event_id])]);
       if (silent && signature === lastOrganizerSignature) return;
       lastOrganizerSignature = signature;
       renderOrganizerEvents(events);
@@ -1593,108 +1730,215 @@ document.addEventListener("DOMContentLoaded", () => {
     return labels[String(status || "").toUpperCase()] || status || "Status não informado";
   }
 
+  let organizerEvents = [];
+
+  function organizerStatusOf(ev) {
+    const st = String(ev.status || "").toUpperCase();
+    if (st === "APPROVED" && isEventEnded(ev)) return "ENDED";
+    return st;
+  }
+
+  const ORG_STATUS_INFO = {
+    PENDING: { label: "Aguardando aprovação", badge: "badge-soft-amber" },
+    APPROVED: { label: "Aprovado", badge: "badge-soft-green" },
+    ENDED: { label: "Encerrado", badge: "badge bg-dark" },
+    REJECTED: { label: "Rejeitado", badge: "badge-soft-red" },
+    CANCELLED: { label: "Cancelado", badge: "badge bg-secondary" }
+  };
+
   function renderOrganizerEvents(events) {
     if (!organizerEventsListEl) return;
+    organizerEvents = events;
+
     if (!events.length) {
-      organizerEventsListEl.innerHTML = '<p class="text-muted small py-4 text-center">Você ainda não cadastrou eventos.</p>';
+      organizerEventsListEl.innerHTML = `
+        <div class="adm-ev-empty">
+          <div class="big">🗓️</div>
+          <p class="fw-semibold mb-1">Você ainda não cadastrou eventos.</p>
+          <p class="text-muted small mb-0">Clique em "+ Novo Evento" para enviar a primeira atividade para aprovação.</p>
+        </div>
+      `;
       return;
     }
 
-    organizerEventsListEl.innerHTML = events.map((ev) => {
-      const status = String(ev.status || "").toUpperCase();
-      const badgeClass = status === "APPROVED" ? "badge-soft-green" : (status === "REJECTED" ? "badge bg-danger" : (status === "CANCELLED" ? "badge bg-secondary" : "badge bg-warning text-dark"));
-      const reasonHtml = (status === "REJECTED" || status === "CANCELLED") && ev.status_reason
-        ? `<div class="small mb-3 p-2 rounded-3 ${status === "REJECTED" ? "bg-danger-subtle text-danger-emphasis" : "bg-light border"}"><strong>Motivo informado pelo administrador:</strong> ${escapeHtml(ev.status_reason)}</div>`
-        : "";
-      const canViewParticipants = status === "APPROVED";
+    const order = { APPROVED: 0, PENDING: 1, REJECTED: 2, ENDED: 3, CANCELLED: 4 };
+    const sorted = [...events].sort((a, b) =>
+      (order[organizerStatusOf(a)] - order[organizerStatusOf(b)]) ||
+      (new Date(a.start_at) - new Date(b.start_at))
+    );
+
+    organizerEventsListEl.innerHTML = sorted.map((ev) => {
+      const status = organizerStatusOf(ev);
+      const info = ORG_STATUS_INFO[status] || { label: status, badge: "badge-soft-blue" };
+      const { macroName, cleanTitle } = parseActivityMeta(ev);
+      const { day, month } = dayMonth(ev.start_at);
+      const id = escapeHtml(ev.event_id);
+      const taken = spotsTaken[ev.event_id];
+
+      let actions = "";
+      if (status === "APPROVED") {
+        actions = `
+          <button type="button" class="btn-primary-clean btn-sm-clean" data-org-action="checkin" data-id="${id}">▦ Fazer check-in</button>
+          <button type="button" class="btn-outline-clean btn-sm-clean" data-org-action="edit" data-id="${id}">✎ Editar</button>`;
+      } else if (status === "ENDED") {
+        actions = `<button type="button" class="btn-outline-clean btn-sm-clean" data-org-action="checkin" data-id="${id}">👥 Ver presenças</button>`;
+      } else if (status === "PENDING") {
+        actions = `<button type="button" class="btn-outline-clean btn-sm-clean" data-org-action="edit" data-id="${id}">✎ Editar</button>`;
+      } else if (status === "REJECTED") {
+        actions = `<button type="button" class="btn-primary-clean btn-sm-clean" data-org-action="edit" data-id="${id}">✎ Corrigir e reenviar</button>`;
+      }
+
       return `
-        <article class="event-item mb-3">
-          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-            <span class="${badgeClass}">${escapeHtml(eventStatusLabel(status))}</span>
-            <span class="small text-muted">${escapeHtml(translateType(ev.event_type))}</span>
+        <article class="adm-ev-card status-${status}">
+          <div class="adm-ev-date">
+            <span class="day">${day}</span>
+            <span class="month">${escapeHtml(month)}</span>
           </div>
-          <h2 class="h6 fw-bold mb-2">${escapeHtml(ev.title || "Evento sem título")}</h2>
-          <p class="small text-muted mb-2">${escapeHtml(ev.description || "Sem descrição.")}</p>
-          <div class="small text-muted mb-3">
-            <div><strong>Campus:</strong> ${escapeHtml(ev.campus || "Januária")}</div>
-            <div><strong>Local:</strong> ${escapeHtml(ev.location || "Não informado")}</div>
-            <div><strong>Início:</strong> ${escapeHtml(formatDateBR(ev.start_at))}</div>
-            <div><strong>Término:</strong> ${escapeHtml(formatDateBR(ev.end_at))}</div>
-            <div><strong>Vagas:</strong> ${Number(ev.capacity) || "Não informado"}</div>
+          <div class="adm-ev-body">
+            <div class="adm-ev-tags">
+              <span class="${info.badge}">${info.label}</span>
+              <span class="badge-soft-blue">${escapeHtml(translateType(ev.event_type))}</span>
+              ${macroName !== "Eventos Gerais — IFNMG" ? `<span class="adm-ev-macro">${escapeHtml(macroName)}</span>` : ""}
+            </div>
+            <h3 class="adm-ev-title">${escapeHtml(cleanTitle || "Evento sem título")}</h3>
+            <p class="adm-ev-desc">${escapeHtml(ev.description || "Sem descrição.")}</p>
+            <div class="adm-ev-meta">
+              <span><span class="ico">🕒</span>${escapeHtml(hourRange(ev.start_at, ev.end_at))}</span>
+              <span><span class="ico">🏫</span>Campus ${escapeHtml(ev.campus || "Januária")}</span>
+              <span><span class="ico">📍</span>${escapeHtml(ev.location || "Local não informado")}</span>
+              <span><span class="ico">👥</span>${taken !== undefined ? `${taken} de ${Number(ev.capacity) || 0} inscritos` : `${Number(ev.capacity) || 0} vagas`}</span>
+              ${ev.speaker_name ? `<span><span class="ico">🎤</span>${escapeHtml(ev.speaker_name)}</span>` : ""}
+            </div>
+            ${status === "PENDING" ? '<div class="adm-ev-hint">O administrador ainda vai analisar este evento. Enquanto isso, ele não aparece para os participantes.</div>' : ""}
+            ${(status === "REJECTED" || status === "CANCELLED") && ev.status_reason
+              ? `<div class="adm-ev-reason"><strong>Motivo informado pelo administrador:</strong> ${escapeHtml(ev.status_reason)}</div>`
+              : ""}
           </div>
-          ${reasonHtml}
-          ${canViewParticipants ? `<button type="button" class="btn btn-primary btn-sm btn-view-event-participants" data-event-id="${escapeHtml(ev.event_id)}" data-event-title="${escapeHtml(ev.title || "Evento")}">Ver participantes inscritos</button>` : `<p class="small text-muted mb-0">A lista de inscrições ficará disponível após a aprovação do evento.</p>`}
+          <div class="adm-ev-actions">${actions}</div>
         </article>
       `;
     }).join("");
 
-    organizerEventsListEl.querySelectorAll(".btn-view-event-participants").forEach((btn) => {
-      btn.addEventListener("click", () => loadEventParticipants(btn.dataset.eventId, btn.dataset.eventTitle));
+    organizerEventsListEl.querySelectorAll("[data-org-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = organizerEvents.find((e) => e.event_id === btn.dataset.id);
+        if (!ev) return;
+        if (btn.dataset.orgAction === "edit") openEventForm(ev);
+        if (btn.dataset.orgAction === "checkin") openCheckin(ev);
+      });
     });
   }
 
-  async function loadEventParticipants(eventId, eventTitle) {
-    if (!isOrganizer || !organizerParticipantsListEl) return;
-    organizerParticipantsPanelEl?.classList.remove("d-none");
-    if (organizerParticipantsTitleEl) organizerParticipantsTitleEl.textContent = `Inscritos: ${eventTitle}`;
-    organizerParticipantsListEl.innerHTML = '<p class="text-muted small py-3 text-center">Carregando participantes...</p>';
+  async function openCheckin(ev) {
+    checkinEvent = ev;
+    const { cleanTitle } = parseActivityMeta(ev);
+    document.getElementById("org-events-view")?.classList.add("d-none");
+    document.getElementById("org-checkin-view")?.classList.remove("d-none");
+    document.getElementById("btn-novo-evento-org")?.classList.add("d-none");
+    document.getElementById("checkin-event-title").textContent = cleanTitle || ev.title;
+    document.getElementById("checkin-event-meta").textContent =
+      `${formatDateBR(ev.start_at)} • Campus ${ev.campus || "Januária"} • ${ev.location || ""}`;
+    updateGenericBack("tab-organizador");
+    resetScanResult();
+    clearScanFeedback();
+    if (scanInputEl) scanInputEl.value = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    await loadCheckinParticipants();
+  }
+
+  async function closeCheckin() {
+    await stopScanner();
+    checkinEvent = null;
+    document.getElementById("org-checkin-view")?.classList.add("d-none");
+    document.getElementById("org-events-view")?.classList.remove("d-none");
+    document.getElementById("btn-novo-evento-org")?.classList.remove("d-none");
+    updateGenericBack("tab-organizador");
+    if (window.location.search) window.history.replaceState({}, "", "app.html");
+    await loadOrganizerEvents();
+  }
+
+  document.getElementById("btn-sair-checkin")?.addEventListener("click", () => closeCheckin());
+
+  let lastCheckinSignature = "";
+
+  async function loadCheckinParticipants(silent = false) {
+    if (!checkinEvent || !organizerParticipantsListEl) return;
+    if (!silent) {
+      organizerParticipantsListEl.innerHTML = '<p class="text-muted small py-3 text-center">Carregando inscritos...</p>';
+    }
 
     try {
-      const data = await apiRequest(`/events/${encodeURIComponent(eventId)}/registrations`);
-      const registrations = Array.isArray(data) ? data : (data.registrations || []);
-      renderEventParticipants(registrations, eventId, eventTitle);
+      const data = await apiRequest(`/events/${encodeURIComponent(checkinEvent.event_id)}/registrations`);
+      const regs = (Array.isArray(data) ? data : data.registrations || [])
+        .filter((r) => String(r.status || "").toUpperCase() === "CONFIRMED");
+      const signature = JSON.stringify(regs.map((r) => [r.registration_id, r.attendance_status]));
+      if (silent && signature === lastCheckinSignature) return;
+      lastCheckinSignature = signature;
+      renderCheckinParticipants(regs);
     } catch (err) {
-      organizerParticipantsListEl.innerHTML = `<p class="text-danger small py-3">Não foi possível carregar os participantes: ${escapeHtml(err.message)}</p>`;
+      organizerParticipantsListEl.innerHTML = `<p class="text-danger small py-3">Não foi possível carregar os inscritos: ${escapeHtml(err.message)}</p>`;
     }
   }
 
-  function renderEventParticipants(registrations, eventId, eventTitle) {
-    if (!organizerParticipantsListEl) return;
-    if (!registrations.length) {
-      organizerParticipantsListEl.innerHTML = '<p class="text-muted small py-3 text-center">Ainda não há participantes inscritos neste evento.</p>';
+  function renderCheckinParticipants(regs) {
+    const present = regs.filter((r) => String(r.attendance_status || "").toUpperCase() === "PRESENT").length;
+    document.getElementById("checkin-present").textContent = String(present);
+    document.getElementById("checkin-total").textContent = String(regs.length);
+    const fill = document.getElementById("checkin-bar-fill");
+    if (fill) fill.style.width = regs.length ? `${Math.round((present / regs.length) * 100)}%` : "0%";
+
+    if (!regs.length) {
+      organizerParticipantsListEl.innerHTML = '<p class="text-muted small py-3 text-center mb-0">Ainda não há inscritos neste evento.</p>';
       return;
     }
 
-    organizerParticipantsListEl.innerHTML = registrations.map((reg) => {
-      const attended = String(reg.attendance_status || "").toUpperCase() === "PRESENT" || reg.attended === true || String(reg.status || "").toUpperCase() === "ATTENDED";
-      const participantName = reg.participant_name || reg.name || "Participante";
-      const participantEmail = reg.participant_email || reg.email || "E-mail não informado";
+    const sorted = [...regs].sort((a, b) => (a.participant_name || "").localeCompare(b.participant_name || ""));
+    organizerParticipantsListEl.innerHTML = `<ul class="checkin-list">${sorted.map((r) => {
+      const name = r.participant_name || "Participante";
+      const isHere = String(r.attendance_status || "").toUpperCase() === "PRESENT";
       return `
-        <article class="event-item mb-2">
-          <div class="d-flex justify-content-between align-items-start gap-2">
-            <div>
-              <div class="fw-semibold text-dark">${escapeHtml(participantName)}</div>
-              <div class="small text-muted">${escapeHtml(participantEmail)}</div>
-            </div>
-            <span class="${attended ? "badge-soft-green" : "badge-soft-blue"}">${attended ? "Presença confirmada" : "Inscrição confirmada"}</span>
-          </div>
-          <div class="small text-muted mt-2">Inscrição: ${escapeHtml(reg.registration_id || "—")}</div>
-          ${attended ? "" : `<button type="button" class="btn btn-success btn-sm mt-2 btn-confirm-attendance" data-registration-id="${escapeHtml(reg.registration_id || "")}">Confirmar presença</button>`}
-        </article>
+        <li class="${isHere ? "is-present" : ""}">
+          <span class="adm-ev-avatar">${escapeHtml(name.charAt(0).toUpperCase())}</span>
+          <span class="flex-fill text-truncate">
+            <strong>${escapeHtml(name)}</strong><br/>
+            <span class="text-muted small">${escapeHtml(r.participant_email || "")} • código ${escapeHtml(String(r.registration_id || "").slice(0, 8).toUpperCase())}</span>
+          </span>
+          ${isHere
+            ? '<span class="badge-soft-green">✓ Presente</span>'
+            : `<button type="button" class="btn-outline-clean btn-sm-clean" data-manual-confirm="${escapeHtml(r.registration_id)}" data-name="${escapeHtml(name)}">Confirmar manualmente</button>`}
+        </li>
       `;
-    }).join("");
+    }).join("")}</ul>`;
 
-    organizerParticipantsListEl.querySelectorAll(".btn-confirm-attendance").forEach((btn) => {
+    organizerParticipantsListEl.querySelectorAll("[data-manual-confirm]").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const registrationId = btn.dataset.registrationId;
-        if (!registrationId || !confirm("Deseja confirmar a presença deste participante?")) return;
+        const answer = await askAdmin({
+          icon: "✓",
+          tone: "",
+          title: "Confirmar presença sem QR Code?",
+          text: "Use só se o participante estiver na sua frente e não conseguir mostrar o QR Code. Confira um documento com foto.",
+          eventTitle: btn.dataset.name,
+          confirmLabel: "Confirmar presença",
+          confirmClass: "btn-success-clean"
+        });
+        if (!answer?.confirmed) return;
         btn.disabled = true;
-        btn.textContent = "Confirmando...";
         try {
-          await apiRequest(`/registrations/${encodeURIComponent(registrationId)}/qr/confirm`, { method: "POST" });
-          showFeedback("Presença confirmada com sucesso.");
-          await loadEventParticipants(eventId, eventTitle);
+          await apiRequest(`/registrations/${encodeURIComponent(btn.dataset.manualConfirm)}/qr/confirm`, {
+            method: "POST",
+            body: JSON.stringify({ event_id: checkinEvent?.event_id })
+          });
+          showFeedback("Presença confirmada.");
+          await loadCheckinParticipants(true);
         } catch (err) {
           showFeedback(err.message, "danger");
           btn.disabled = false;
-          btn.textContent = "Confirmar presença";
         }
       });
     });
   }
 
-  document.getElementById("btn-atualizar-meus-eventos")?.addEventListener("click", loadOrganizerEvents);
-  document.getElementById("btn-fechar-participantes")?.addEventListener("click", () => organizerParticipantsPanelEl?.classList.add("d-none"));
+  document.getElementById("btn-atualizar-inscritos")?.addEventListener("click", () => loadCheckinParticipants());
 
   // =========================================================
   // LEITOR DE QR CODE (ORGANIZADOR)
@@ -1747,7 +1991,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = data.participant?.name || "Participante";
     const present = String(reg.attendance_status || "").toUpperCase() === "PRESENT";
 
-    document.getElementById("scan-participant-avatar").textContent = name.charAt(0).toUpperCase();
+    const photoBox = document.getElementById("scan-participant-photo");
+    const photo = data.participant?.photo;
+    document.getElementById("scan-participant-avatar").textContent = photo ? "" : name.charAt(0).toUpperCase();
+    if (photoBox) {
+      photoBox.style.backgroundImage = photo ? `url("${photo}")` : "";
+      photoBox.classList.toggle("has-photo", Boolean(photo));
+    }
+    const hint = document.getElementById("scan-photo-hint");
+    if (hint) {
+      hint.textContent = photo
+        ? "Confira se a pessoa na sua frente é a mesma da foto antes de confirmar. Se não for, clique em Recusar."
+        : "Este participante não cadastrou foto. Peça um documento com foto antes de confirmar.";
+    }
     document.getElementById("scan-participant-name").textContent = name;
     document.getElementById("scan-participant-email").textContent = data.participant?.email || "—";
     document.getElementById("scan-event-name").textContent = data.event?.name || "—";
@@ -1782,7 +2038,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     clearScanFeedback();
     try {
-      const data = await apiRequest(`/registrations/${encodeURIComponent(id)}/qr`);
+      const eventParam = checkinEvent ? `?event_id=${encodeURIComponent(checkinEvent.event_id)}` : "";
+      const data = await apiRequest(`/registrations/${encodeURIComponent(id)}/qr${eventParam}`);
       fillScanResult(data);
     } catch (err) {
       showScanFeedback(err.message);
@@ -1860,12 +2117,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!scannedRegistrationId) return;
     scanConfirmBtn.disabled = true;
     try {
-      await apiRequest(`/registrations/${encodeURIComponent(scannedRegistrationId)}/qr/confirm`, { method: "POST" });
+      await apiRequest(`/registrations/${encodeURIComponent(scannedRegistrationId)}/qr/confirm`, {
+        method: "POST",
+        body: JSON.stringify({ event_id: checkinEvent?.event_id })
+      });
       document.getElementById("scan-attendance-status").textContent = "Presente";
       document.getElementById("scan-registration-badge").textContent = "Presente";
       scanConfirmBtn.classList.add("d-none");
       showScanFeedback("Presença confirmada com sucesso!", "success");
-      loadOrganizerEvents();
+      if (scanInputEl) scanInputEl.value = "";
+      await loadCheckinParticipants(true);
     } catch (err) {
       showScanFeedback(err.message);
       scanConfirmBtn.disabled = false;
@@ -1896,8 +2157,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     switchTab("tab-organizador");
     await loadOrganizerEvents();
-    if (scanInputEl) scanInputEl.value = checkinId;
-    await lookupScannedRegistration(checkinId);
+
+    try {
+      const data = await apiRequest(`/registrations/${encodeURIComponent(checkinId)}/qr`);
+      const ev = organizerEvents.find((e) => e.event_id === data.event?.event_id);
+      if (ev) await openCheckin(ev);
+      if (scanInputEl) scanInputEl.value = checkinId;
+      fillScanResult(data);
+    } catch (err) {
+      showFeedback(err.message, "danger");
+    }
   }
 
   // Buscar eventos que aguardam aprovação do administrador.
@@ -1933,12 +2202,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function setAdminFilter(status) {
     adminFilter = status;
     showArchived = false;
-    document.querySelectorAll(".adm-ev-tab").forEach((tab) => {
+    document.querySelectorAll(".adm-ev-tab[data-status]").forEach((tab) => {
       tab.classList.toggle("active", tab.dataset.status === status);
     });
   }
 
-  document.querySelectorAll(".adm-ev-tab").forEach((tab) => {
+  document.querySelectorAll(".adm-ev-tab[data-status]").forEach((tab) => {
     tab.addEventListener("click", () => {
       setAdminFilter(tab.dataset.status);
       renderAdminEvents();
@@ -1976,9 +2245,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  let speakerCertificates = [];
+
   async function fetchAdminEvents() {
     const data = await apiRequest("/events/all");
     adminEvents = Array.isArray(data) ? data : data.events || [];
+    try {
+      const certs = await apiRequest("/certificates/speakers");
+      speakerCertificates = Array.isArray(certs) ? certs : [];
+    } catch (_) {
+      speakerCertificates = [];
+    }
     await loadSpotCounts(adminEvents.filter((ev) => String(ev.status || "").toUpperCase() === "APPROVED"));
     updateAdminCounts();
     return adminEvents;
@@ -1986,6 +2263,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function refreshAdminCounters() {
     if (!isAdmin) return;
+    refreshRequestsBadge();
     try {
       await fetchAdminEvents();
     } catch (_) {
@@ -2055,8 +2333,15 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }
     if (status === "ENDED") {
+      const speakerCert = speakerCertificates.find((c) => c.event_id === ev.event_id);
+      const speakerButton = !ev.speaker_name
+        ? '<span class="small text-muted text-center">Sem palestrante informado</span>'
+        : speakerCert
+          ? `<button type="button" class="btn-outline-clean btn-sm-clean" data-action="speaker-view" data-id="${id}">🎓 Certificado do palestrante</button>`
+          : `<button type="button" class="btn-primary-clean btn-sm-clean" data-action="speaker-issue" data-id="${id}">🎤 Emitir certificado do palestrante</button>`;
       return `
         <button type="button" class="btn-outline-clean btn-sm-clean" data-action="participants" data-id="${id}">👥 Inscritos e presenças</button>
+        ${speakerButton}
       `;
     }
     if (status === "REJECTED") {
@@ -2133,6 +2418,7 @@ document.addEventListener("DOMContentLoaded", () => {
               <span><span class="ico">🕒</span>${escapeHtml(timeRange(ev.start_at, ev.end_at))}</span>
               <span><span class="ico">🏫</span>Campus ${escapeHtml(ev.campus || "Januária")}</span>
               <span><span class="ico">📍</span>${escapeHtml(ev.location || "Local não informado")}</span>
+              ${ev.speaker_name ? `<span><span class="ico">🎤</span>${escapeHtml(ev.speaker_name)}</span>` : ""}
               <span><span class="ico">👥</span>${ev.event_id in spotsTaken ? `${spotsTaken[ev.event_id]} de ${Number(ev.capacity) || 0} inscritos` : `${Number(ev.capacity) || 0} vagas`}</span>
             </div>
             ${(status === "REJECTED" || status === "CANCELLED") && ev.status_reason
@@ -2234,6 +2520,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (action === "participants") {
       await toggleAdminParticipants(ev, btn);
+      return;
+    }
+
+    if (action === "speaker-view") {
+      const cert = speakerCertificates.find((c) => c.event_id === ev.event_id);
+      if (cert) openCertificateObject(cert);
+      return;
+    }
+
+    if (action === "speaker-issue") {
+      const confirmSpeaker = await askAdmin({
+        icon: "🎤",
+        tone: "",
+        title: "Emitir certificado do palestrante?",
+        text: `O certificado sai no nome de ${ev.speaker_name}${ev.speaker_email ? ` (${ev.speaker_email})` : ""}, com a carga horária da atividade.`,
+        eventTitle,
+        confirmLabel: "Emitir certificado",
+        confirmClass: "btn-primary-clean"
+      });
+      if (!confirmSpeaker?.confirmed) return;
+      btn.disabled = true;
+      try {
+        const cert = await apiRequest("/certificates/speaker", {
+          method: "POST",
+          body: JSON.stringify({ event_id: ev.event_id })
+        });
+        showFeedback(cert.has_account
+          ? "Certificado emitido! Ele já aparece em Certificados na conta do palestrante."
+          : "Certificado emitido! O palestrante não tem conta no EventHub: use Imprimir / Salvar PDF e envie para ele.");
+        await fetchAdminEvents();
+        renderAdminEvents();
+        openCertificateObject(cert);
+      } catch (err) {
+        showFeedback(err.message, "danger");
+        btn.disabled = false;
+      }
       return;
     }
 
@@ -2417,6 +2739,431 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  let usersCache = [];
+  let usrFilter = "ALL";
+  let usrSearch = "";
+  const ROLE_LABELS = { ADMIN: "Administrador", ORGANIZER: "Organizador", PARTICIPANT: "Participante" };
+
+  async function refreshRequestsBadge() {
+    if (!isAdmin) return;
+    try {
+      const pending = await apiRequest("/auth/users?request=PENDING");
+      const badge = document.getElementById("nav-requests-badge");
+      if (badge) {
+        badge.textContent = String(pending.length);
+        badge.classList.toggle("d-none", pending.length === 0);
+      }
+    } catch (_) {}
+  }
+
+  async function loadUsers(silent = false) {
+    const listEl = document.getElementById("users-list");
+    if (!listEl) return;
+    if (!silent) listEl.innerHTML = '<p class="text-muted small py-4 text-center">Carregando usuários...</p>';
+    try {
+      const data = await apiRequest("/auth/users");
+      const signature = JSON.stringify(data);
+      if (silent && signature === JSON.stringify(usersCache)) return;
+      usersCache = Array.isArray(data) ? data : [];
+      renderUsers();
+      refreshRequestsBadge();
+    } catch (err) {
+      listEl.innerHTML = `<div class="adm-ev-empty"><div class="big">⚠️</div><p class="fw-semibold mb-1">Não foi possível carregar os usuários.</p><p class="text-muted small mb-0">${escapeHtml(err.message)}</p></div>`;
+    }
+  }
+
+  document.querySelectorAll(".usr-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      usrFilter = tab.dataset.usrFilter;
+      document.querySelectorAll(".usr-tab").forEach((t) => t.classList.toggle("active", t === tab));
+      renderUsers();
+    });
+  });
+
+  document.getElementById("usr-search")?.addEventListener("input", (e) => {
+    usrSearch = e.target.value.trim().toLowerCase();
+    renderUsers();
+  });
+
+  document.getElementById("btn-novo-organizador")?.addEventListener("click", () => openTab("tab-cadastrar-organizador"));
+
+  function renderUsers() {
+    const listEl = document.getElementById("users-list");
+    if (!listEl) return;
+
+    const counts = { ALL: usersCache.length, REQUESTS: 0, PARTICIPANT: 0, ORGANIZER: 0, ADMIN: 0 };
+    usersCache.forEach((u) => {
+      if (u.role in counts) counts[u.role] += 1;
+      if (u.organizer_request_status === "PENDING") counts.REQUESTS += 1;
+    });
+    document.querySelectorAll("[data-usr-count]").forEach((el) => {
+      el.textContent = String(counts[el.dataset.usrCount] || 0);
+    });
+
+    const list = usersCache.filter((u) => {
+      if (usrFilter === "REQUESTS" && u.organizer_request_status !== "PENDING") return false;
+      if (["PARTICIPANT", "ORGANIZER", "ADMIN"].includes(usrFilter) && u.role !== usrFilter) return false;
+      if (!usrSearch) return true;
+      return `${u.name} ${u.email}`.toLowerCase().includes(usrSearch);
+    });
+
+    if (!list.length) {
+      listEl.innerHTML = `<div class="adm-ev-empty"><div class="big">${usrFilter === "REQUESTS" ? "📭" : "🔎"}</div><p class="fw-semibold mb-1">${usrFilter === "REQUESTS" ? "Nenhum pedido para ser organizador." : "Nenhum usuário encontrado."}</p></div>`;
+      return;
+    }
+
+    listEl.innerHTML = list.map((u) => {
+      const isMe = u.user_id === user.user_id || u.email === user.email;
+      const pending = u.organizer_request_status === "PENDING";
+      const id = escapeHtml(u.user_id);
+      return `
+        <article class="usr-card ${u.is_active ? "" : "is-inactive"}">
+          <span class="usr-avatar">${escapeHtml((u.name || "?").charAt(0).toUpperCase())}</span>
+          <div class="usr-body">
+            <div class="adm-ev-tags">
+              <span class="${u.role === "ADMIN" ? "badge bg-dark" : u.role === "ORGANIZER" ? "badge-soft-amber" : "badge-soft-blue"}">${ROLE_LABELS[u.role] || u.role}</span>
+              ${u.is_active ? "" : '<span class="badge bg-secondary">Desativado</span>'}
+              ${pending ? '<span class="badge-soft-red">Pediu para ser organizador</span>' : ""}
+              ${u.has_photo ? '<span class="small text-muted">📷 com foto</span>' : ""}
+              ${isMe ? '<span class="small text-muted">(você)</span>' : ""}
+            </div>
+            <div class="fw-bold">${escapeHtml(u.name)}</div>
+            <div class="small text-muted">${escapeHtml(u.email)}</div>
+            ${pending ? `<div class="usr-request"><strong>Motivo do pedido:</strong> ${escapeHtml(u.organizer_request_reason || "—")} <span class="text-muted">• ${escapeHtml(formatDateBR(u.organizer_request_at))}</span></div>` : ""}
+          </div>
+          <div class="adm-ev-actions">
+            ${isMe ? "" : pending ? `
+              <button type="button" class="btn-success-clean btn-sm-clean" data-usr-action="approve-request" data-id="${id}">✓ Aprovar como organizador</button>
+              <button type="button" class="btn-outline-danger-clean btn-sm-clean" data-usr-action="reject-request" data-id="${id}">✕ Recusar pedido</button>
+            ` : `
+              <select class="form-control-clean usr-role-select" data-usr-role="${id}">
+                ${["PARTICIPANT", "ORGANIZER", "ADMIN"].map((r) => `<option value="${r}" ${r === u.role ? "selected" : ""}>${ROLE_LABELS[r]}</option>`).join("")}
+              </select>
+              <button type="button" class="${u.is_active ? "btn-outline-danger-clean" : "btn-outline-clean"} btn-sm-clean" data-usr-action="${u.is_active ? "deactivate" : "activate"}" data-id="${id}">${u.is_active ? "Desativar conta" : "Reativar conta"}</button>
+            `}
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll("[data-usr-action]").forEach((btn) => {
+      btn.addEventListener("click", () => handleUserAction(btn.dataset.usrAction, btn.dataset.id, btn));
+    });
+    listEl.querySelectorAll("[data-usr-role]").forEach((sel) => {
+      sel.addEventListener("change", () => handleUserAction("role", sel.dataset.usrRole, sel, sel.value));
+    });
+  }
+
+  async function handleUserAction(action, userId, control, value) {
+    const target = usersCache.find((u) => u.user_id === userId);
+    if (!target) return;
+
+    const configs = {
+      "approve-request": {
+        icon: "✓", tone: "", title: "Aprovar como organizador?",
+        text: "A conta passa a ser de organizador. A pessoa precisa sair e entrar de novo para ver as novas opções.",
+        confirmLabel: "Aprovar", confirmClass: "btn-success-clean",
+        request: () => apiRequest(`/auth/users/${encodeURIComponent(userId)}/organizer-request`, { method: "PATCH", body: JSON.stringify({ approve: true }) }),
+        done: "Pedido aprovado. A pessoa agora é organizadora."
+      },
+      "reject-request": {
+        icon: "✕", tone: "danger", title: "Recusar o pedido?",
+        text: "A conta continua como participante. A pessoa pode enviar outro pedido depois.",
+        confirmLabel: "Recusar pedido", confirmClass: "btn-danger-clean",
+        request: () => apiRequest(`/auth/users/${encodeURIComponent(userId)}/organizer-request`, { method: "PATCH", body: JSON.stringify({ approve: false }) }),
+        done: "Pedido recusado."
+      },
+      deactivate: {
+        icon: "!", tone: "warning", title: "Desativar esta conta?",
+        text: "A pessoa não consegue mais entrar no EventHub até você reativar a conta. Nada é apagado.",
+        confirmLabel: "Desativar", confirmClass: "btn-danger-clean",
+        request: () => apiRequest(`/auth/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: JSON.stringify({ is_active: false }) }),
+        done: "Conta desativada."
+      },
+      activate: {
+        icon: "✓", tone: "", title: "Reativar esta conta?",
+        text: "A pessoa volta a conseguir entrar no EventHub.",
+        confirmLabel: "Reativar", confirmClass: "btn-success-clean",
+        request: () => apiRequest(`/auth/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: JSON.stringify({ is_active: true }) }),
+        done: "Conta reativada."
+      },
+      role: {
+        icon: "⇄", tone: "warning", title: `Mudar para ${ROLE_LABELS[value] || value}?`,
+        text: "O tipo de acesso muda na hora. A pessoa precisa sair e entrar de novo para ver as novas opções.",
+        confirmLabel: "Mudar acesso", confirmClass: "btn-primary-clean",
+        request: () => apiRequest(`/auth/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: JSON.stringify({ role: value }) }),
+        done: "Tipo de acesso alterado."
+      }
+    };
+
+    const cfg = configs[action];
+    if (!cfg) return;
+    const answer = await askAdmin({ ...cfg, eventTitle: `${target.name} — ${target.email}` });
+    if (!answer?.confirmed) {
+      if (action === "role") control.value = target.role;
+      return;
+    }
+
+    control.disabled = true;
+    try {
+      await cfg.request();
+      showFeedback(cfg.done);
+      await loadUsers(true);
+    } catch (err) {
+      showFeedback(err.message, "danger");
+      control.disabled = false;
+      if (action === "role") control.value = target.role;
+    }
+  }
+
+  const IFNMG_CAMPI = ["Almenara", "Araçuaí", "Arinos", "Diamantina", "Janaúba", "Januária", "Montes Claros", "Pirapora", "Porteirinha", "Salinas", "Teófilo Otoni"];
+  let reportData = null;
+
+  const repCampusEl = document.getElementById("rep-campus");
+  if (repCampusEl && repCampusEl.options.length === 1) {
+    IFNMG_CAMPI.forEach((c) => repCampusEl.insertAdjacentHTML("beforeend", `<option value="${c}">Campus ${c}</option>`));
+  }
+  repCampusEl?.addEventListener("change", () => renderReports());
+
+  async function loadReports(silent = false) {
+    const body = document.getElementById("reports-body");
+    if (!body) return;
+    if (!silent) body.innerHTML = '<p class="text-muted small py-4 text-center">Carregando relatórios...</p>';
+    try {
+      const [events, stats] = await Promise.all([apiRequest("/events/all"), apiRequest("/registrations/stats")]);
+      const next = { events: Array.isArray(events) ? events : [], stats };
+      if (silent && reportData && JSON.stringify(next) === JSON.stringify(reportData)) return;
+      reportData = next;
+      renderReports();
+    } catch (err) {
+      body.innerHTML = `<div class="adm-ev-empty"><div class="big">⚠️</div><p class="fw-semibold mb-1">Não foi possível carregar os relatórios.</p><p class="text-muted small mb-0">${escapeHtml(err.message)}</p></div>`;
+    }
+  }
+
+  function barsHtml(rows, emptyText) {
+    const max = Math.max(1, ...rows.map((r) => r.value));
+    if (!rows.some((r) => r.value > 0)) return `<p class="small text-muted mb-0">${emptyText}</p>`;
+    return `<div class="rep-bars">${rows.map((r) => `
+      <div class="rep-bar-row" title="${escapeHtml(`${r.label}: ${r.value}${r.suffix || ""}`)}">
+        <span class="rep-bar-label">${escapeHtml(r.label)}</span>
+        <span class="rep-bar-track"><span class="rep-bar-fill" style="width:${Math.max(r.value > 0 ? 2 : 0, (r.value / max) * 100)}%"></span></span>
+        <span class="rep-bar-value">${r.value}${r.suffix || ""}</span>
+      </div>`).join("")}</div>`;
+  }
+
+  function renderReports() {
+    const body = document.getElementById("reports-body");
+    if (!body || !reportData) return;
+    const campus = repCampusEl?.value || "";
+    const events = reportData.events.filter((ev) => !campus || (ev.campus || "Januária") === campus);
+    const byEvent = reportData.stats?.by_event || {};
+    const statusOf = (ev) => adminStatusOf(ev);
+
+    const published = events.filter((ev) => String(ev.status).toUpperCase() === "APPROVED");
+    const ended = published.filter((ev) => statusOf(ev) === "ENDED");
+    const sum = (list, key) => list.reduce((acc, ev) => acc + ((byEvent[ev.event_id] || {})[key] || 0), 0);
+    const confirmed = sum(published, "confirmed");
+    const presentEnded = sum(ended, "present");
+    const confirmedEnded = sum(ended, "confirmed");
+    const rate = confirmedEnded ? Math.round((presentEnded / confirmedEnded) * 100) : null;
+    const capacity = published.reduce((acc, ev) => acc + (Number(ev.capacity) || 0), 0);
+
+    const kpis = [
+      ["Eventos publicados", published.length, `${ended.length} já encerrado(s)`],
+      ["Aguardando aprovação", events.filter((ev) => statusOf(ev) === "PENDING").length, "enviados pelos organizadores"],
+      ["Inscrições", confirmed, capacity ? `${Math.round((confirmed / capacity) * 100)}% das vagas ocupadas` : "nenhuma vaga ofertada"],
+      ["Presenças confirmadas", sum(published, "present"), "pelo QR Code ou manualmente"],
+      ["Comparecimento", rate === null ? "—" : `${rate}%`, "presentes ÷ inscritos nos eventos encerrados"],
+      ["Participantes diferentes", campus ? "—" : (reportData.stats?.totals?.unique_participants ?? 0), campus ? "disponível só em \"Todos os campi\"" : "com pelo menos uma inscrição"]
+    ];
+
+    const statusRows = [
+      ["Aguardando aprovação", "PENDING"], ["Aprovados (próximos)", "APPROVED"], ["Encerrados", "ENDED"],
+      ["Rejeitados", "REJECTED"], ["Cancelados", "CANCELLED"]
+    ].map(([label, key]) => ({ label, value: events.filter((ev) => statusOf(ev) === key).length }));
+
+    const typeRows = ["LECTURE", "WORKSHOP", "COURSE", "ACADEMIC_WEEK", "OTHER"]
+      .map((t) => ({ label: translateType(t), value: published.filter((ev) => ev.event_type === t).length }));
+
+    const campusRows = IFNMG_CAMPI
+      .map((c) => ({ label: c, value: published.filter((ev) => (ev.campus || "Januária") === c).length }))
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value);
+
+    const top = [...published]
+      .map((ev) => ({ ev, n: (byEvent[ev.event_id] || {}).confirmed || 0, p: (byEvent[ev.event_id] || {}).present || 0 }))
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 8);
+
+    body.innerHTML = `
+      <div class="rep-kpis">
+        ${kpis.map(([label, value, note]) => `
+          <div class="stat-card rep-kpi">
+            <div class="stat-number">${value}</div>
+            <div class="fw-semibold small">${label}</div>
+            <div class="small text-muted">${note}</div>
+          </div>`).join("")}
+      </div>
+
+      <div class="rep-grid">
+        <div class="admin-panel">
+          <h3 class="rep-title">Eventos por situação</h3>
+          ${barsHtml(statusRows, "Nenhum evento cadastrado.")}
+        </div>
+        <div class="admin-panel">
+          <h3 class="rep-title">Eventos publicados por tipo</h3>
+          ${barsHtml(typeRows, "Nenhum evento publicado.")}
+        </div>
+        ${campus ? "" : `
+        <div class="admin-panel">
+          <h3 class="rep-title">Eventos publicados por campus</h3>
+          ${barsHtml(campusRows, "Nenhum evento publicado.")}
+        </div>`}
+      </div>
+
+      <div class="admin-panel mt-3">
+        <h3 class="rep-title">Eventos mais procurados</h3>
+        ${top.length ? `
+        <div class="table-responsive">
+          <table class="rep-table">
+            <thead><tr><th>Evento</th><th>Campus</th><th>Data</th><th>Ocupação</th><th class="text-end">Inscritos</th><th class="text-end">Presentes</th></tr></thead>
+            <tbody>
+              ${top.map(({ ev, n, p }) => {
+                const cap = Number(ev.capacity) || 0;
+                const pct = cap ? Math.round((n / cap) * 100) : 0;
+                return `<tr>
+                  <td><strong>${escapeHtml(parseActivityMeta(ev).cleanTitle || ev.title)}</strong><div class="small text-muted">${escapeHtml(translateType(ev.event_type))}${statusOf(ev) === "ENDED" ? " • encerrado" : ""}</div></td>
+                  <td>${escapeHtml(ev.campus || "Januária")}</td>
+                  <td>${escapeHtml(formatDateBR(ev.start_at))}</td>
+                  <td><span class="rep-occ" title="${pct}% das vagas"><span style="width:${Math.min(100, pct)}%"></span></span> <span class="small">${pct}%</span></td>
+                  <td class="text-end">${n} / ${cap}</td>
+                  <td class="text-end">${p}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>` : '<p class="small text-muted mb-0">Nenhum evento publicado ainda.</p>'}
+      </div>
+    `;
+  }
+
+  async function loadProfileExtras() {
+    let me;
+    try {
+      me = await apiRequest("/auth/me");
+    } catch (_) {
+      return;
+    }
+    renderProfilePhoto(me.photo);
+    renderOrganizerRequest(me);
+  }
+
+  function renderProfilePhoto(photo) {
+    const box = document.getElementById("perfil-foto");
+    const letter = document.getElementById("perfil-foto-letra");
+    if (!box) return;
+    box.style.backgroundImage = photo ? `url("${photo}")` : "";
+    box.classList.toggle("has-photo", Boolean(photo));
+    if (letter) letter.textContent = photo ? "" : (user.name || "?").charAt(0).toUpperCase();
+    document.getElementById("btn-remover-foto")?.classList.toggle("d-none", !photo);
+  }
+
+  function resizeImage(file, maxSize = 320) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Este arquivo não é uma imagem válida."));
+        img.onload = () => {
+          const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  document.getElementById("perfil-foto-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const photo = await resizeImage(file);
+      const me = await apiRequest("/auth/me/photo", { method: "PUT", body: JSON.stringify({ photo }) });
+      renderProfilePhoto(me.photo);
+      showFeedback("Foto atualizada! O organizador vai ver essa foto no check-in.");
+    } catch (err) {
+      showFeedback(err.message, "danger");
+    }
+  });
+
+  document.getElementById("btn-remover-foto")?.addEventListener("click", async () => {
+    try {
+      await apiRequest("/auth/me/photo", { method: "DELETE" });
+      renderProfilePhoto(null);
+      showFeedback("Foto removida.", "info");
+    } catch (err) {
+      showFeedback(err.message, "danger");
+    }
+  });
+
+  function renderOrganizerRequest(me) {
+    const box = document.getElementById("organizer-request-box");
+    if (!box || !isParticipant) return;
+    box.classList.remove("d-none");
+    const status = me.organizer_request_status;
+
+    if (me.role === "ORGANIZER") {
+      box.innerHTML = `
+        <div class="fw-bold mb-1">🎉 Seu pedido foi aprovado!</div>
+        <p class="small mb-2">Agora você é organizador. Saia e entre de novo para ver as opções de organizador.</p>
+        <button type="button" id="btn-relogin" class="btn-primary-clean btn-sm-clean">Sair e entrar de novo</button>`;
+      document.getElementById("btn-relogin")?.addEventListener("click", () => {
+        Storage.clear();
+        window.location.href = "login.html";
+      });
+      return;
+    }
+
+    if (status === "PENDING") {
+      box.innerHTML = `
+        <div class="fw-bold mb-1">⏳ Pedido para ser organizador enviado</div>
+        <p class="small mb-0">Enviado em ${escapeHtml(formatDateBR(me.organizer_request_at))}. Agora é só aguardar o administrador analisar.</p>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <div class="fw-bold mb-1">Quer organizar eventos?</div>
+      <p class="small text-muted mb-2">${status === "REJECTED"
+        ? "Seu pedido anterior foi recusado. Se quiser, explique melhor e envie de novo."
+        : "Professores, servidores e alunos que vão organizar uma atividade podem pedir acesso de organizador. O administrador analisa o pedido."}</p>
+      <textarea id="organizer-request-reason" class="form-control-clean" rows="2" maxlength="500" placeholder="Ex.: Sou professora de SI e vou organizar a semana acadêmica."></textarea>
+      <button type="button" id="btn-pedir-organizador" class="btn-outline-clean btn-sm-clean mt-2">Enviar pedido</button>`;
+
+    document.getElementById("btn-pedir-organizador")?.addEventListener("click", async (e) => {
+      const reason = document.getElementById("organizer-request-reason").value.trim();
+      if (!reason) {
+        showFeedback("Conte rapidamente por que você quer ser organizador.", "danger");
+        return;
+      }
+      e.currentTarget.disabled = true;
+      try {
+        const updated = await apiRequest("/auth/me/organizer-request", { method: "POST", body: JSON.stringify({ reason }) });
+        showFeedback("Pedido enviado! O administrador vai analisar.");
+        renderOrganizerRequest(updated);
+      } catch (err) {
+        showFeedback(err.message, "danger");
+        e.currentTarget.disabled = false;
+      }
+    });
+  }
+
   let autoRefreshRunning = false;
 
   function currentTabId() {
@@ -2461,6 +3208,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const tab = currentTabId();
 
+      if (isAdmin && tab !== "tab-eventos") refreshRequestsBadge();
+
       if (tab === "tab-eventos") {
         if (isAdmin) {
           await refreshAdminCounters();
@@ -2483,9 +3232,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      if (tab === "tab-certificados" && isParticipant) {
+      if (tab === "tab-certificados" && (isParticipant || isOrganizer)) {
         await refreshActivities();
         await loadCertificates(true);
+      }
+
+      if (tab === "tab-usuarios" && isAdmin) {
+        await loadUsers(true);
+      }
+
+      if (tab === "tab-relatorios" && isAdmin) {
+        await loadReports(true);
       }
 
       if (tab === "tab-perfil") {
@@ -2503,9 +3260,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (tab === "tab-organizador" && isOrganizer) {
-        const panelOpen = organizerParticipantsPanelEl && !organizerParticipantsPanelEl.classList.contains("d-none");
         const scanning = Boolean(html5Scanner) || (scanResultEl && !scanResultEl.classList.contains("d-none"));
-        if (!panelOpen && !scanning) await loadOrganizerEvents(true);
+        if (checkinEvent) {
+          if (!scanning) await loadCheckinParticipants(true);
+        } else {
+          await loadOrganizerEvents(true);
+        }
       }
     } catch (_) {
     } finally {
