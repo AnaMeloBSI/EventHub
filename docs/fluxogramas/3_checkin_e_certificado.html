@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#fff}body{width:1600px;height:340px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-family:Segoe UI,Arial,sans-serif}
+h1{font-size:30px;color:#16233F;margin:0 0 24px;font-weight:700}</style></head><body><h1>EventHub · Do check-in ao certificado</h1><div id="d"></div>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({startOnLoad:false,theme:'base',fontFamily:'Segoe UI, Arial, sans-serif',flowchart:{useMaxWidth:false,nodeSpacing:40,rankSpacing:55},themeVariables:{fontSize:'20px',fontFamily:'Segoe UI, Arial, sans-serif',lineColor:'#5F5E5A',textColor:'#2C2C2A',edgeLabelBackground:'#ffffff'}});
+const {svg}=await mermaid.render('g',`flowchart LR
+A["Organizador<br/>lê o QR Code"] --> B["Confere a foto<br/>do participante"]
+B --> C["Presença<br/>confirmada"]
+C --> D["Evento<br/>termina"]
+D --> E["Certificado<br/>com código"]
+E --> F["Qualquer pessoa<br/>valida o código"]
+classDef gw fill:#FAECE7,stroke:#993C1D,color:#4A1B0C,stroke-width:2px
+classDef svc fill:#EEEDFE,stroke:#534AB7,color:#26215C,stroke-width:2px
+classDef neu fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A,stroke-width:2px
+classDef err fill:#FCEBEB,stroke:#A32D2D,color:#501313,stroke-width:2px
+classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C,stroke-width:2px
+class A,D neu
+class B svc
+class C,E,F ok`);document.getElementById('d').innerHTML=svg;
+</script></body></html>
