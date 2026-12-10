@@ -5,6 +5,7 @@ Plataforma de eventos acadêmicos do IFNMG: divulgação de eventos, inscriçõe
 ## Integrantes
 
 - Ana Clara
+- Emília Ribeiro
 - Felipe Meireles
 - Gabriel Fernandes
 - João Victor
